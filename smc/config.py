@@ -168,7 +168,7 @@ PROFILES = {
     "15m": Profile("15m", htf="4h", ltf="15m", ltf_days=14, htf_days=90,
                    description="Intraday/BTST: 4H liquidity -> 15M execution"),
     # --- index intraday (NIFTY / BANKNIFTY / SENSEX): HTF liquidity + structure -> 15m / 1m entry
-    "i1d15": Profile("i1d15", htf="1d", ltf="15m", ltf_days=14, htf_days=400, use_daily=False,
+    "i1d15": Profile("i1d15", htf="1d", ltf="15m", ltf_days=14, htf_days=400, use_daily=True,
                      description="Index: 1D liquidity+structure -> 15M entry"),
     "i4h15": Profile("i4h15", htf="4h", ltf="15m", ltf_days=14, htf_days=90,
                      description="Index: 4H liquidity+structure -> 15M entry"),

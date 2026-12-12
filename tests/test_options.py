@@ -98,3 +98,12 @@ def test_index_market_and_profiles():
     assert m.symbols == ["NIFTY", "BANKNIFTY", "SENSEX"] and "NIFTY" not in C.MARKETS["india"].symbols
     assert {C.PROFILES[p].ltf for p in C.DEFAULT_PROFILES["index"]} == {"15m", "1m"}
     assert {C.PROFILES[p].htf for p in C.DEFAULT_PROFILES["index"]} == {"1d", "4h", "1h"}
+
+
+def test_index_profiles_use_previous_day_liquidity_and_no_htf_idm_gate():
+    from smc.strategy import params_for
+    for name in C.DEFAULT_PROFILES["index"]:
+        pr = C.PROFILES[name]
+        assert pr.use_daily
+        assert params_for(C.MARKETS["index"], pr).require_htf_idm is False
+    assert params_for(C.MARKETS["india"], C.PROFILES["15m"]).require_htf_idm is True
