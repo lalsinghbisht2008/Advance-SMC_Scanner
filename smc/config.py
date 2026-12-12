@@ -176,12 +176,14 @@ PROFILES = {
                      description="Index: 1H liquidity+structure -> 15M entry"),
     "i1h1": Profile("i1h1", htf="1h", ltf="1m", ltf_days=3, htf_days=35,
                     description="Index: 1H liquidity+structure -> 1M entry"),
+    "i15m1": Profile("i15m1", htf="15m", ltf="1m", ltf_days=3, htf_days=10, use_daily=True,
+                     description="Index: PDH/PDL + 15M structure/POI -> 1M entry"),
     "i4h1": Profile("i4h1", htf="4h", ltf="1m", ltf_days=3, htf_days=90,
                     description="Index: 4H liquidity+structure -> 1M entry"),
     "swing": Profile("swing", htf="1d", ltf="1h", ltf_days=60, htf_days=400, use_daily=False,
                      description="Swing: Daily liquidity -> 1H execution"),
 }
-DEFAULT_PROFILES = {"india": ["15m"], "index": ["i4h15", "i1h15", "i1d15", "i1h1", "i4h1"],
+DEFAULT_PROFILES = {"india": ["15m"], "index": ["i4h15", "i1h15", "i1d15", "i15m1", "i1h1", "i4h1"],
                     "mcx": ["15m"], "crypto": ["15m"], "forex": ["15m"]}
 
 # --------------------------------------------------------------------------- misc

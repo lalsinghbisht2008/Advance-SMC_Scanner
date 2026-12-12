@@ -97,7 +97,7 @@ def test_index_market_and_profiles():
     m = C.MARKETS["index"]
     assert m.symbols == ["NIFTY", "BANKNIFTY", "SENSEX"] and "NIFTY" not in C.MARKETS["india"].symbols
     assert {C.PROFILES[p].ltf for p in C.DEFAULT_PROFILES["index"]} == {"15m", "1m"}
-    assert {C.PROFILES[p].htf for p in C.DEFAULT_PROFILES["index"]} == {"1d", "4h", "1h"}
+    assert {C.PROFILES[p].htf for p in C.DEFAULT_PROFILES["index"]} == {"1d", "4h", "1h", "15m"}
 
 
 def test_index_profiles_use_previous_day_liquidity_and_no_htf_idm_gate():
