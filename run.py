@@ -6,7 +6,7 @@
   python run.py loop --market india,crypto       # run forever (local server)
   python run.py selftest                         # check tokens / data / Telegram
   python run.py test-telegram
-  python run.py chart --market india --symbol BPCL --send   # 4H structure map
+  python run.py chart --market india --symbol BPCL --tfs 4h,1h,15m --send   # SMC structure per timeframe
   python run.py summary                          # send trade-result summary to Telegram
   python backtest.py --help
 """
@@ -92,6 +92,37 @@ def cmd_selftest(args) -> int:
     return 0 if ok else 1
 
 
+TF_DAYS = {"1d": 400, "4h": 90, "2h": 60, "1h": 35, "30m": 20, "15m": 10, "5m": 5, "1m": 2}
+
+
+def _chart_tfs(args, prov, spec, m, now) -> int:
+    """Pure structure marking per timeframe: python run.py chart --symbol X --tfs 4h,1h,15m [--send]"""
+    from smc.chart import render_tf
+    from smc.engine import Frame
+    from smc.structure import build_map
+    from smc.utils import drop_unclosed
+    sym = args.symbol.upper()
+    for tf in [x.strip() for x in args.tfs.split(",") if x.strip()]:
+        if tf not in TF_DAYS:
+            print(f"{tf}: unsupported (use {list(TF_DAYS)})")
+            continue
+        try:
+            df = drop_unclosed(prov.candles(spec, tf, TF_DAYS[tf], now), tf, now, m.session_end)
+            png, mp = render_tf(sym, df, tf)
+        except Exception as e:
+            print(f"{tf}: FAILED {type(e).__name__}: {e}")
+            continue
+        out = f"chart_{sym}_{tf}.png"
+        open(out, "wb").write(png)
+        print(f"{tf}: saved {out}")
+        for line in mp["log"][-8:]:
+            print("   ", line)
+        if args.send:
+            ok = Telegram().send_photo(png, f"{sym} · {tf} structure")
+            print("   sent" if ok else "   Telegram send FAILED")
+    return 0
+
+
 def cmd_chart(args) -> int:
     """4H structure map (+LTF) for one symbol -> PNG file, optionally to Telegram."""
     from smc.chart import render_structure_only
@@ -106,6 +137,8 @@ def cmd_chart(args) -> int:
     if spec is None:
         print(f"{args.symbol}: not found on {m.provider}")
         return 1
+    if args.tfs:
+        return _chart_tfs(args, prov, spec, m, now)
     raw = prov.fetch_frames(spec, prof, now)
     ltf, htf, _ = prepare(m, prof, raw, now)
     png, st = render_structure_only(args.symbol.upper(), htf, prof.htf, ltf, prof.ltf, htf_n=3)
@@ -192,6 +225,7 @@ def main() -> int:
     ch.add_argument("--market", default="india")
     ch.add_argument("--symbol", required=True)
     ch.add_argument("--profile")
+    ch.add_argument("--tfs", help="structure only, e.g. 4h,1h,15m (one chart per timeframe)")
     ch.add_argument("--send", action="store_true", help="send the image to Telegram")
     sm = sub.add_parser("summary")
     sm.add_argument("--send", action="store_true")

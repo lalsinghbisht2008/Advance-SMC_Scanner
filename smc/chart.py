@@ -171,3 +171,23 @@ def render_structure_only(symbol: str, htf_df: pd.DataFrame, htf_tf: str, ltf_df
     fig.savefig(buf, format="png", dpi=110, facecolor=BG)
     plt.close(fig)
     return buf.getvalue(), st
+
+
+def render_tf(symbol: str, df: pd.DataFrame, tf: str, htf_n: int = 3, bars: int = 120) -> tuple:
+    """One timeframe, SMC structure marking only. Returns (png_bytes, map)."""
+    fig, ax = plt.subplots(1, 1, figsize=(12, 6.5))
+    fig.patch.set_facecolor(BG)
+    m = draw_structure(ax, df, tf, symbol, bars=bars, htf_n=htf_n)
+    txt = []
+    for side, d in (("BUY", m["state"]["buy"]), ("SELL", m["state"]["sell"])):
+        if d["state"] == "SWEPT":
+            txt.append(f"{side}: IDM swept @ {d['level']:.2f}")
+        elif d["state"] == "WAIT":
+            txt.append(f"{side}: IDM {d['level']:.2f} not swept yet")
+    ax.text(0.01, 0.02, "\n".join(txt) or "no fresh IDM leg", transform=ax.transAxes,
+            color="#ff9800", fontsize=9, va="bottom")
+    fig.tight_layout()
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=110, facecolor=BG)
+    plt.close(fig)
+    return buf.getvalue(), m
