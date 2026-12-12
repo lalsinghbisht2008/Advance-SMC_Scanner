@@ -123,6 +123,36 @@ def _chart_tfs(args, prov, spec, m, now) -> int:
     return 0
 
 
+def detect_market(sym: str) -> str:
+    sym = sym.upper()
+    if sym in C.INDEX_WATCHLIST or sym in ("FINNIFTY",):
+        return "index"
+    if sym.endswith("USDT") or sym.endswith("USDC"):
+        return "crypto"
+    if sym in C.FOREX_WATCHLIST or (len(sym) == 6 and sym.endswith(("USD", "JPY", "GBP", "EUR", "AUD", "CAD", "CHF"))):
+        return "forex"
+    if sym in C.MCX_WATCHLIST:
+        return "mcx"
+    return "india"
+
+
+def cmd_map(args) -> int:
+    """Shortcut: python run.py map NIFTY BPCL BTCUSDT XAUUSD   -> 4h/1h/15m structure charts (auto market)."""
+    import argparse
+    rc = 0
+    tg = Telegram().enabled
+    for sym in args.symbols:
+        mk = detect_market(sym)
+        print(f"\n=== {sym.upper()} ({mk}) ===")
+        ns = argparse.Namespace(market=mk, symbol=sym, profile=None, tfs=args.tfs, send=tg and not args.no_send)
+        try:
+            rc |= cmd_chart(ns)
+        except Exception as e:
+            print(f"{sym}: FAILED {type(e).__name__}: {e}")
+            rc = 1
+    return rc
+
+
 def cmd_chart(args) -> int:
     """4H structure map (+LTF) for one symbol -> PNG file, optionally to Telegram."""
     from smc.chart import render_structure_only
@@ -221,6 +251,12 @@ def main() -> int:
     t.add_argument("--telegram", action="store_true", help="also send a Telegram test message")
     sub.add_parser("test-telegram")
     sub.add_parser("find-chat-id")
+    bt = sub.add_parser("bot", help="Telegram listener: type NIFTY / /map BPCL 4h in the chat -> structure charts")
+    bt.add_argument("--minutes", type=float, default=0, help="stop after N minutes (used by GitHub Actions)")
+    mp = sub.add_parser("map", help="shortcut: structure charts (4h,1h,15m) for one or more symbols")
+    mp.add_argument("symbols", nargs="+", help="NIFTY BPCL BTCUSDT XAUUSD ...")
+    mp.add_argument("--tfs", default="4h,1h,15m")
+    mp.add_argument("--no-send", action="store_true", help="only save PNG files, do not send to Telegram")
     ch = sub.add_parser("chart", help="draw the HTF structure map for one symbol")
     ch.add_argument("--market", default="india")
     ch.add_argument("--symbol", required=True)
@@ -261,6 +297,15 @@ def main() -> int:
         return cmd_find_chat(args)
     if args.cmd == "chart":
         return cmd_chart(args)
+    if args.cmd == "map":
+        return cmd_map(args)
+    if args.cmd == "bot":
+        from smc.bot import run as bot_run
+        try:
+            bot_run(max_minutes=args.minutes)
+        except KeyboardInterrupt:
+            print("bot stopped")
+        return 0
     return 1
 
 

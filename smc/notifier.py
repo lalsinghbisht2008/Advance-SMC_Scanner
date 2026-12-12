@@ -35,6 +35,20 @@ class Telegram:
             ok = self._post(chunk) and ok
         return ok
 
+    def get_updates(self, offset=None, timeout: int = 25) -> list:
+        params = {"timeout": timeout, "allowed_updates": '["message"]'}
+        if offset is not None:
+            params["offset"] = offset
+        try:
+            r = self.http.get(f"https://api.telegram.org/bot{self.token}/getUpdates", params=params, timeout=timeout + 10)
+            if r.status_code == 200 and r.json().get("ok"):
+                return r.json().get("result", [])
+            log.error("getUpdates error %s: %s", r.status_code, r.text[:150])
+        except requests.RequestException as e:
+            log.error("getUpdates network error: %s", type(e).__name__)
+        time.sleep(3)
+        return []
+
     def send_photo(self, png: bytes, caption: str = "") -> bool:
         if not self.enabled:
             return False
