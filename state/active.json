@@ -53,5 +53,61 @@
     "tp2": 0.9168,
     "tp_kind": "liquidity",
     "zone_pd": "discount"
+  },
+  "forex:USDJPY|15m|BUY|202612211315": {
+    "bias": "bullish",
+    "bos_time": null,
+    "created": "2026-12-21T19:49:30.912187+00:00",
+    "entry": 161.46099853515625,
+    "events_done": 0,
+    "fvg": [
+      161.55299377441406,
+      161.56900024414062
+    ],
+    "hh_level": 161.7689971923828,
+    "htf": "4h",
+    "htf_high_level": 162.26400756835938,
+    "htf_idm_level": 161.66099548339844,
+    "htf_idm_time": "2026-12-17T12:00:00+00:00",
+    "id": "forex:USDJPY|15m|BUY|202612211315",
+    "idm_level": 161.64599609375,
+    "idm_taken_time": "2026-12-21T14:45:00+00:00",
+    "last_close": 161.66299438476562,
+    "ltf": "15m",
+    "market": "forex",
+    "market_label": "Forex/Metals",
+    "mss_level": 161.63099670410156,
+    "mss_time": "2026-12-21T13:15:00+00:00",
+    "ob": [
+      161.41000366210938,
+      161.51199340820312
+    ],
+    "opt": null,
+    "pool_kind": "Internal swing low",
+    "pool_level": 161.44900512695312,
+    "profile": "15m",
+    "r": null,
+    "reasons": [
+      "Internal swing low swept (internal only)",
+      "HTF structure aligned",
+      "Entry in discount of HTF range",
+      "IDM taken (HH validated)",
+      "Inside kill-zone",
+      "RR 5.9"
+    ],
+    "rr1": 5.881698149198424,
+    "rr2": 6.824789194641485,
+    "score": 7,
+    "side": "BUY",
+    "sl": 161.3984322139195,
+    "stage": "ARMED",
+    "status": "PENDING",
+    "sweep_extreme": 161.41000366210938,
+    "sweep_time": "2026-12-21T11:00:00+00:00",
+    "symbol": "USDJPY",
+    "tp1": 161.82899475097656,
+    "tp2": 161.88800048828125,
+    "tp_kind": "liquidity",
+    "zone_pd": "discount"
   }
 }
