@@ -3,7 +3,7 @@ from smc.mapper import detect_market, parse_message
 
 
 def test_parse_message():
-    assert parse_message("NIFTY") == ("map", ["NIFTY"], ["4h", "1h", "15m"])
+    assert parse_message("NIFTY") == ("map", ["NIFTY"], ["4h", "1h", "15m", "1m"])
     assert parse_message("/map bpcl 4h 1h") == ("map", ["BPCL"], ["4h", "1h"])
     assert parse_message("btcusdt, xauusd 15m")[1] == ["BTCUSDT", "XAUUSD"]
     assert parse_message("/start")[0] == "help" and parse_message("help")[0] == "help"

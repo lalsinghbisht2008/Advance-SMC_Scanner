@@ -9,7 +9,7 @@ import pandas as pd
 from . import config as C
 
 TF_DAYS = {"1d": 400, "4h": 90, "2h": 60, "1h": 35, "30m": 20, "15m": 10, "5m": 5, "1m": 2}
-DEFAULT_TFS = ["4h", "1h", "15m"]
+DEFAULT_TFS = ["4h", "1h", "15m", "1m"]
 _TF_RE = re.compile(r"^\d+[mhd]$", re.I)
 
 

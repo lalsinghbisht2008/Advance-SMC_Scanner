@@ -58,35 +58,88 @@ def _xpos(df: pd.DataFrame, ts) -> Optional[int]:
     return min(i, len(df) - 1)
 
 
-def draw_structure(ax, htf_df: pd.DataFrame, htf_tf: str, symbol: str, bars: int = 120, htf_n: int = 3):
+ZONE = {   # kind -> (colour, label)
+    "bull": ("#26a69a", "FVG"), "bear": ("#ef5350", "FVG"),
+    "ifvg_bull": ("#b388ff", "IFVG"), "ifvg_bear": ("#b388ff", "IFVG"),
+}
+OBC = {"bull": ("#4f8cff", "OB"), "bear": ("#ff9800", "OB"), "brk_bear": ("#ff9800", "BRK"), "brk_bull": ("#4f8cff", "BRK")}
+LINE = {"BOS": (BULL, "-"), "CHoCH": (BEAR, "-"), "IDM": ("#ff9800", (0, (4, 3)))}
+
+
+def _zones(ax, f, off: int, nbars: int, right: int):
+    from .marks import fvg_zones, order_blocks, visible
+    n = len(f)
+    for z in visible(fvg_zones(f), n, off, keep_recent=0, per_kind=2):
+        col, lab = ZONE[z["kind"]]
+        x0 = max(z["start"] - off, 0)
+        x1 = (z["end"] - off) if z["end"] is not None else nbars + right
+        if x1 < 0:
+            continue
+        ax.add_patch(Rectangle((x0, z["lo"]), max(x1 - x0, 1), z["hi"] - z["lo"], color=col,
+                               alpha=0.13 if z["touched"] else 0.22, zorder=1, lw=0))
+        ax.text(x0, z["hi"], lab, color=col, fontsize=6.5, va="bottom", zorder=5)
+    for z in visible(order_blocks(f), n, off, keep_recent=0, per_kind=1):
+        col, lab = OBC[z["kind"]]
+        x0 = max(z["start"] - off, 0)
+        x1 = (z["end"] - off) if z["end"] is not None else nbars + right
+        if x1 < 0:
+            continue
+        ax.add_patch(Rectangle((x0, z["lo"]), max(x1 - x0, 1), z["hi"] - z["lo"], facecolor=col, edgecolor=col,
+                               alpha=0.30, zorder=1, lw=0.8, hatch="//" if lab == "BRK" else None))
+        ax.text(x0 + 0.3, z["lo"], lab, color=col, fontsize=7.5, fontweight="bold", va="top", zorder=5)
+
+
+def _sweeps(ax, f, off: int):
+    from .marks import sweeps
+    for sw in sweeps(f)[-4:]:
+        if sw["t"] < off:
+            continue
+        x, y = sw["ext"] - off, (f.h[sw["ext"]] if sw["side"] == "high" else f.l[sw["ext"]])
+        ax.hlines(sw["level"], max(sw["i"] - off, 0), sw["t"] - off, colors=TXT, linewidth=0.7, linestyles=":", zorder=3)
+        ax.annotate("sweep", (x, y), xytext=(0, 8 if sw["side"] == "high" else -8), textcoords="offset points",
+                    ha="center", va="bottom" if sw["side"] == "high" else "top", color=TXT, fontsize=7, zorder=6)
+
+
+def draw_structure(ax, htf_df: pd.DataFrame, htf_tf: str, symbol: str, bars: int = 120, htf_n: int = 3, marks: bool = True):
     f = Frame.from_df(htf_df, htf_tf, htf_n)
     m = build_map(f)
     off = max(0, len(htf_df) - bars)
     d = htf_df.iloc[off:]
     _candles(ax, d)
     _style(ax, d, f"{symbol} · {htf_tf} structure", extra_right=12)
+    if marks:
+        _zones(ax, f, off, len(d), 10)
+        _sweeps(ax, f, off)
+    pts = sorted([p for p in m["pts"] if p[0] >= off], key=lambda p: p[0])
+    if len(pts) > 1:                                    # zig-zag through the confirmed swings (like the reference)
+        ax.plot([p[0] - off for p in pts], [p[1] for p in pts], color="#8a8f9c", linewidth=0.8, alpha=0.7, zorder=2)
+    used = {}
     for x0, x1, price, label, side in m["lines"]:
         if x1 < off:
             continue
-        col = BULL if side == "bull" else BEAR
+        col, ls = LINE.get(label, (BULL if side == "bull" else BEAR, "-"))
         a, b = max(x0 - off, 0), x1 - off
-        ax.hlines(price, a, b + 4, colors=col, linewidth=1.1, zorder=4)
-        ax.annotate("", (b + 4, price), (b + 3, price), arrowprops=dict(arrowstyle="->", color=col), zorder=4)
-        ax.text(a + 0.5, price, label, color=TXT, fontsize=8, ha="left", va="bottom", zorder=5,
-                bbox=dict(facecolor=BG, edgecolor="none", pad=0.4, alpha=0.8))
-    for x0, xe, price, label, side in m["rays"]:        # LL/HH/LH/HL levels extended until broken
+        ax.hlines(price, a, b, colors=col, linewidth=1.2, linestyles=ls, zorder=4)
+        key = (round((a + b) / 4), round(price / max(price * 0.004, 1e-9)))
+        used[key] = used.get(key, 0) + 1
+        ax.text((a + b) / 2, price, f" {label} ", color="white", fontsize=7.5, ha="center",
+                va="bottom" if used[key] == 1 else "top", zorder=5,
+                bbox=dict(facecolor=col, edgecolor="none", pad=1.0, alpha=0.85))
+    for x0, xe, price, label, side in m["rays"]:          # LL/HH/LH/HL levels extended until broken
         if (xe if xe is not None else len(htf_df)) < off:
             continue
         col = BULL if side == "bull" else BEAR
         a = max(x0 - off, 0)
         b = (xe - off) if xe is not None else len(d) + 6
-        ax.hlines(price, a, b, colors=col, linewidth=0.9, linestyles=(0, (4, 3)), alpha=0.8, zorder=3)
-    for idx, price, label, side in m["pts"]:
-        if idx < off:
-            continue
+        ax.hlines(price, a, b, colors=col, linewidth=0.8, linestyles=(0, (4, 3)), alpha=0.6, zorder=3)
+    seen = {}
+    for idx, price, label, side in pts:
         up = label in ("HH", "LH")
-        ax.annotate(label, (idx - off, price), xytext=(0, 9 if up else -9), textcoords="offset points",
-                    ha="center", va="bottom" if up else "top", color=TXT, fontsize=9, fontweight="bold", zorder=6)
+        k = (idx // 3, up)
+        seen[k] = seen.get(k, 0) + 1
+        ax.annotate(label, (idx - off, price), xytext=(0, (9 if up else -9) + (seen[k] - 1) * (12 if up else -12)),
+                    textcoords="offset points", ha="center", va="bottom" if up else "top",
+                    color=TXT, fontsize=9, fontweight="bold", zorder=6)
     return m
 
 
@@ -178,14 +231,15 @@ def render_tf(symbol: str, df: pd.DataFrame, tf: str, htf_n: int = 3, bars: int 
     fig, ax = plt.subplots(1, 1, figsize=(12, 6.5))
     fig.patch.set_facecolor(BG)
     m = draw_structure(ax, df, tf, symbol, bars=bars, htf_n=htf_n)
-    txt = []
+    txt = [{1: "Trend: UPTREND (HH/HL)", -1: "Trend: DOWNTREND (LL/LH)", 0: "Trend: no BOS yet (range)"}[m["trend"]]]
     for side, d in (("BUY", m["state"]["buy"]), ("SELL", m["state"]["sell"])):
         if d["state"] == "SWEPT":
             txt.append(f"{side}: IDM swept @ {d['level']:.2f}")
         elif d["state"] == "WAIT":
             txt.append(f"{side}: IDM {d['level']:.2f} not swept yet")
-    ax.text(0.01, 0.02, "\n".join(txt) or "no fresh IDM leg", transform=ax.transAxes,
-            color="#ff9800", fontsize=9, va="bottom")
+    ax.text(0.01, 0.02, "\n".join(txt), transform=ax.transAxes, color="#ff9800", fontsize=9, va="bottom")
+    ax.text(0.99, 0.02, "BOS green · CHoCH red · IDM dashed · OB blue/orange · FVG teal/red · BRK hatched · IFVG purple",
+            transform=ax.transAxes, color=FG, fontsize=7, va="bottom", ha="right", alpha=0.8)
     fig.tight_layout()
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=110, facecolor=BG)

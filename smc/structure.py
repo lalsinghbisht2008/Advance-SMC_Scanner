@@ -1,8 +1,10 @@
-"""HTF structure map (HH/HL/LH/LL, IDM sweep, BOS, CHoCH) built from the same IDM walker the scanner uses.
+"""HTF/LTF structure map (HH/HL/LH/LL, IDM sweep, BOS, CHoCH) built from the same IDM walker the scanner uses.
 
-Rules (bullish; bearish = mirror):
-  swing high -> retrace -> IDM (start of the last real impulse up) -> price sweeps the IDM -> that swing high is a
-  confirmed HH -> a candle CLOSE above the HH = BOS.  The retrace low made by the sweep = HL (protected)."""
+ONE consistent trend path (like the 'structure mapping' reference):
+  uptrend:  swing high -> pull-back -> IDM swept -> HH confirmed -> close above HH = BOS  (HL = sweep low)
+  CHoCH:    close below the protected HL  -> trend flips to DOWN
+  downtrend: the mirror image (LL / LH, IDM = a pull-back high, BOS = close below LL, CHoCH = close above LH)
+Only the walker of the CURRENT trend is drawn, so bullish and bearish marks never overlap in time."""
 from __future__ import annotations
 
 from .engine import Frame, htf_idm_state, walk_up
@@ -18,40 +20,75 @@ def _ray_end(f: Frame, idx: int, price: float, bear_high: bool):
     return None
 
 
+def _emit(f, g, sg, ev, pos, lines, pts, rays, log):
+    side = "bear" if sg < 0 else "bull"
+    hi_lbl, lo_lbl = ("LL", "LH") if sg < 0 else ("HH", "HL")
+    sweep_pt = None
+    for k, e in enumerate(ev):
+        when = f.t[e["idx"]].strftime("%d %b %H:%M")
+        if e["kind"] == "IDM_TAKEN":
+            lines.append((e["idm_idx"], e["idx"], sg * e["level"], "IDM", side))
+            pts.append((e["high_idx"], sg * e["high"], hi_lbl, side))
+            sweep_pt = (e["idx"], sg * g.l[e["idx"]], lo_lbl, side)
+            pts.append(sweep_pt)
+            nxt = next((x["idx"] for x in ev[k + 1:] if x["kind"] in ("BOS_UP", "CHOCH_DOWN")), None)
+            rays.append((e["high_idx"], nxt, sg * e["high"], hi_lbl, side))
+            rays.append((e["idx"], _ray_end(f, e["idx"], sweep_pt[1], sg < 0), sweep_pt[1], lo_lbl, side))
+            log.append(f"{side}: IDM {sg * e['level']:.2f} swept {when} -> {hi_lbl} {sg * e['high']:.2f} confirmed, "
+                       f"{lo_lbl} {sweep_pt[1]:.2f}")
+        elif e["kind"] == "BOS_UP":
+            lines.append((e["level_idx"], e["idx"], sg * e["level"], "BOS", side))
+            if sweep_pt in pts:
+                pts.remove(sweep_pt)
+            if e.get("hl_idx") is not None:
+                pts.append((e["hl_idx"], sg * e["hl"], lo_lbl, side))
+            sweep_pt = None
+            log.append(f"{side}: BOS {when} (close beyond {sg * e['level']:.2f})")
+        elif e["kind"] == "CHOCH_DOWN":
+            x0 = e.get("level_idx")
+            lines.append((pos if x0 is None else x0, e["idx"], sg * e["level"], "CHoCH", side))
+            log.append(f"{side}: CHoCH {when} (close beyond {sg * e['level']:.2f}) -> trend flips")
+
+
 def build_map(f: Frame, max_age: int = 24, zz: float = ZZ) -> dict:
     """{'lines': [(x0, x1, price, label, side)], 'pts': [(idx, price, label, side)],
-        'rays': [(x0, x_end|None, price, label, side)], 'log': [str], 'state': {...}}  (real prices)."""
+        'rays': [(x0, x_end|None, price, label, side)], 'log': [str], 'trend': +1|-1|0, 'state': {...}} (real prices)."""
+    N = len(f)
+    frames = {1: (f, 1.0), -1: (f.flip(), -1.0)}
     lines, pts, rays, log = [], [], [], []
-    for flipped, sgn in ((False, 1.0), (True, -1.0)):
-        g = f.flip() if flipped else f
-        ev = walk_up(g.h, g.l, g.c, g.ph, g.pl, g.n, atr=g.atr, zz=zz)["events"]
-        side = "bear" if flipped else "bull"
-        hi_lbl, lo_lbl = ("LL", "LH") if flipped else ("HH", "HL")
-        sweep_pt = None
-        for k, e in enumerate(ev):
-            when = f.t[e["idx"]].strftime("%d %b %H:%M")
-            if e["kind"] == "IDM_TAKEN":
-                lines.append((e["idm_idx"], e["idx"], sgn * e["level"], "IDM Sweep", side))
-                pts.append((e["high_idx"], sgn * e["high"], hi_lbl, side))
-                sweep_pt = (e["idx"], sgn * g.l[e["idx"]], lo_lbl, side)
-                pts.append(sweep_pt)
-                nxt = next((x["idx"] for x in ev[k + 1:] if x["kind"] in ("BOS_UP", "CHOCH_DOWN")), None)
-                rays.append((e["high_idx"], nxt, sgn * e["high"], hi_lbl, side))
-                rays.append((e["idx"], _ray_end(f, e["idx"], sweep_pt[1], flipped), sweep_pt[1], lo_lbl, side))
-                log.append(f"{side}: IDM {sgn * e['level']:.2f} swept {when} -> {hi_lbl} {sgn * e['high']:.2f} confirmed, "
-                           f"{lo_lbl} {sweep_pt[1]:.2f}")
-            elif e["kind"] == "BOS_UP":
-                lines.append((e["level_idx"], e["idx"], sgn * e["level"], "BOS", side))
-                if sweep_pt in pts:
-                    pts.remove(sweep_pt)
-                if e.get("hl_idx") is not None:
-                    pts.append((e["hl_idx"], sgn * e["hl"], lo_lbl, side))
-                sweep_pt = None
-                log.append(f"{side}: BOS {when} (close beyond {sgn * e['level']:.2f})")
-            elif e["kind"] == "CHOCH_DOWN" and e.get("level_idx") is not None:
-                lines.append((e["level_idx"], e["idx"], sgn * e["level"], "CHoCH", side))
-                log.append(f"{side}: CHoCH {when} (close beyond {sgn * e['level']:.2f})")
-    return {"lines": lines, "pts": pts, "rays": rays, "log": log, "state": state_for(f, max_age, zz)}
+
+    def run(tr, start, hl0):
+        g = frames[tr][0]
+        return walk_up(g.h, g.l, g.c, g.ph, g.pl, g.n, start=start, hl0=hl0, atr=g.atr, zz=zz)["events"]
+
+    trend, pos, hl0, guard = None, 0, None, 0
+    while pos < N - 1 and guard < 60:
+        guard += 1
+        if trend is None:
+            runs = {tr: run(tr, pos, None) for tr in frames}
+            first = {tr: next((e["idx"] for e in ev if e["kind"] == "BOS_UP"), None) for tr, ev in runs.items()}
+            valid = {tr: i for tr, i in first.items() if i is not None}
+            if not valid:                           # no BOS yet: show the leg whose IDM sweep is the latest
+                best = max(runs, key=lambda tr: max([e["idx"] for e in runs[tr] if e["kind"] == "IDM_TAKEN"], default=-1))
+                g, sg = frames[best]
+                _emit(f, g, sg, [e for e in runs[best] if e["kind"] == "IDM_TAKEN"][-1:], pos, lines, pts, rays, log)
+                break
+            trend = min(valid, key=valid.get)
+            evs = runs[trend]
+        else:
+            evs = run(trend, pos, hl0)
+        g, sg = frames[trend]
+        cut = next((i for i, e in enumerate(evs) if e["kind"] == "CHOCH_DOWN"), None)
+        _emit(f, g, sg, evs if cut is None else evs[:cut + 1], pos, lines, pts, rays, log)
+        if cut is None:
+            break
+        ch = evs[cut]
+        x0 = ch.get("level_idx")
+        x0 = pos if x0 is None else x0
+        hh = float(g.h[max(x0, 0):ch["idx"] + 1].max())      # highest point of the broken trend = protected level
+        trend, pos, hl0 = -trend, ch["idx"], -hh
+    return {"lines": lines, "pts": pts, "rays": rays, "log": log, "trend": trend or 0,
+            "state": state_for(f, max_age, zz)}
 
 
 def state_for(f: Frame, max_age: int = 24, zz: float = ZZ) -> dict:

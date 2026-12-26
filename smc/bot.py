@@ -14,7 +14,7 @@ HELP = ("🤖 <b>SMC structure bot</b>\n"
         "<code>NIFTY</code> · <code>BPCL</code> · <code>BTCUSDT</code> · <code>XAUUSD</code>\n"
         "Timeframe ke saath: <code>/map NIFTY 4h 1h 15m</code>\n"
         "Ek saath 4 tak symbols: <code>NIFTY BANKNIFTY</code>\n"
-        "Default: 4h, 1h, 15m structure marking.")
+        "Default: 4h, 1h, 15m, 1m structure + OB/FVG marking.")
 
 
 def handle(tg: Telegram, text: str, chart_fn=charts_for) -> None:

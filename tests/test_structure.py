@@ -32,7 +32,7 @@ def test_state_wait_then_swept():
 def test_map_labels_both_sides_real_prices():
     h, l, c = _leg()
     m = build_map(Frame.from_df(_df(h, l, c), "4h", 1), zz=0.0)
-    assert any(x[3] == "IDM Sweep" for x in m["lines"])
+    assert any(x[3] == "IDM" for x in m["lines"])
     assert all(p[1] > 0 for p in m["pts"])
     assert set(state_for(Frame.from_df(_df(h, l, c), "4h", 1))) == {"buy", "sell"}
 
@@ -72,3 +72,21 @@ def test_zigzag_idm_ignores_small_wiggle():
         sl = next(e for e in s_idm if e["kind"] == "IDM_TAKEN")["level"]
         pl_ = next(e for e in p_idm if e["kind"] == "IDM_TAKEN")["level"]
         assert sl <= pl_
+
+
+def test_trend_segments_alternate_and_marks_run():
+    import numpy as np, pandas as pd
+    from smc.marks import fvg_zones, order_blocks, sweeps
+    rng = np.random.default_rng(3)
+    n = 600
+    c = np.cumsum(rng.normal(0, 1, n)) + 100
+    o = np.r_[c[0], c[:-1]]
+    h = np.maximum(o, c) + abs(rng.normal(0, .4, n)); l = np.minimum(o, c) - abs(rng.normal(0, .4, n))
+    df = pd.DataFrame(dict(open=o, high=h, low=l, close=c, volume=1.0),
+                      index=pd.date_range("2026-01-01", periods=n, freq="1h", tz="UTC"))
+    f = Frame.from_df(df, "1h", 3)
+    m = build_map(f, zz=0.0)
+    assert m["trend"] in (-1, 0, 1)
+    labs = [x[3] for x in m["lines"]]
+    assert "BOS" in labs and set(labs) <= {"IDM", "BOS", "CHoCH"}
+    assert fvg_zones(f) and order_blocks(f) and sweeps(f)
