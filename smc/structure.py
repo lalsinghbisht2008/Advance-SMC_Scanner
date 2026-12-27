@@ -20,7 +20,7 @@ def _ray_end(f: Frame, idx: int, price: float, bear_high: bool):
     return None
 
 
-def _emit(f, g, sg, ev, pos, lines, pts, rays, log):
+def _emit(f, g, sg, ev, pos, lines, pts, rays, log, internal=False):
     side = "bear" if sg < 0 else "bull"
     hi_lbl, lo_lbl = ("LL", "LH") if sg < 0 else ("HH", "HL")
     sweep_pt = None
@@ -46,8 +46,9 @@ def _emit(f, g, sg, ev, pos, lines, pts, rays, log):
             log.append(f"{side}: BOS {when} (close beyond {sg * e['level']:.2f})")
         elif e["kind"] == "CHOCH_DOWN":
             x0 = e.get("level_idx")
-            lines.append((pos if x0 is None else x0, e["idx"], sg * e["level"], "CHoCH", side))
-            log.append(f"{side}: CHoCH {when} (close beyond {sg * e['level']:.2f}) -> trend flips")
+            nm = "MSS" if internal else "CHoCH"
+            lines.append((pos if x0 is None else x0, e["idx"], sg * e["level"], nm, side))
+            log.append(f"{side}: {nm} {when} (close beyond {sg * e['level']:.2f})" + ("" if internal else " -> trend flips"))
 
 
 def build_map(f: Frame, max_age: int = 24, zz: float = ZZ) -> dict:
@@ -92,6 +93,18 @@ def build_map(f: Frame, max_age: int = 24, zz: float = ZZ) -> dict:
         x0 = pos if x0 is None else x0
         hh = float(g.h[max(x0, 0):ch["idx"] + 1].max())      # highest point of the broken trend = protected level
         trend, pos, hl0 = -trend, ch["idx"], -hh
+    # internal (counter-trend) structure from the latest extreme of the main trend: the pullback's own
+    # IDM / BOS / MSS - this is what the lower-timeframe entry model trades.
+    if trend and N > 30:
+        want = "HH" if trend > 0 else "LL"
+        ext = [p[0] for p in pts if p[2] == want]
+        if ext:
+            gc, sgc = frames[-trend]
+            w2 = walk_up(gc.h, gc.l, gc.c, gc.ph, gc.pl, gc.n, start=max(ext), atr=gc.atr, zz=zz)["events"]
+            cut2 = next((i for i, e in enumerate(w2) if e["kind"] == "CHOCH_DOWN"), None)
+            if w2:
+                log.append("internal (counter-trend) structure:")
+                _emit(f, gc, sgc, w2 if cut2 is None else w2[:cut2 + 1], max(ext), lines, pts, rays, log, internal=True)
     if choch:
         log.append(f"live CHoCH level: {choch[0]:.2f} ({'close below' if choch[2] > 0 else 'close above'})")
     return {"lines": lines, "pts": pts, "rays": rays, "log": log, "trend": trend or 0, "choch": choch,

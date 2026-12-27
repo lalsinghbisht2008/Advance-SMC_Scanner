@@ -63,7 +63,7 @@ ZONE = {   # kind -> (colour, label)
     "ifvg_bull": ("#b388ff", "IFVG"), "ifvg_bear": ("#b388ff", "IFVG"),
 }
 OBC = {"bull": ("#4f8cff", "OB"), "bear": ("#ff9800", "OB"), "brk_bear": ("#ff9800", "BRK"), "brk_bull": ("#4f8cff", "BRK")}
-LINE = {"BOS": (BULL, "-"), "CHoCH": (BEAR, "-"), "IDM": ("#ff9800", (0, (4, 3)))}
+LINE = {"BOS": (BULL, "-"), "CHoCH": (BEAR, "-"), "MSS": ("#e6c229", "-"), "IDM": ("#ff9800", (0, (4, 3)))}
 
 
 def _zones(ax, f, off: int, nbars: int, right: int):
@@ -122,7 +122,7 @@ def draw_structure(ax, htf_df: pd.DataFrame, htf_tf: str, symbol: str, bars: int
         ax.hlines(price, a, b, colors=col, linewidth=1.2, linestyles=ls, zorder=4)
         key = (round((a + b) / 4), round(price / max(price * 0.004, 1e-9)))
         used[key] = used.get(key, 0) + 1
-        ax.text((a + b) / 2, price, f" {label} {price:,.0f} " if label in ("BOS", "CHoCH") else f" {label} ", color="white", fontsize=7.5, ha="center",
+        ax.text((a + b) / 2, price, f" {label} {price:,.0f} " if label in ("BOS", "CHoCH", "MSS") else f" {label} ", color="white", fontsize=7.5, ha="center",
                 va="bottom" if used[key] == 1 else "top", zorder=5,
                 bbox=dict(facecolor=col, edgecolor="none", pad=1.0, alpha=0.85))
     for x0, xe, price, label, side in m["rays"]:          # LL/HH/LH/HL levels extended until broken
@@ -257,7 +257,7 @@ def render_tf(symbol: str, df: pd.DataFrame, tf: str, htf_n: int = 3, bars: int 
         cp, _, ctr = m["choch"]
         txt.append(f"CHoCH level: {cp:,.0f} ({'close below' if ctr > 0 else 'close above'})")
     ax.text(0.01, 0.02, "\n".join(txt), transform=ax.transAxes, color="#ff9800", fontsize=9, va="bottom")
-    ax.text(0.99, 0.02, "BOS green · CHoCH red · IDM dashed · OB blue/orange · FVG teal/red · BRK hatched · IFVG purple",
+    ax.text(0.99, 0.02, "BOS green · CHoCH red · MSS yellow · IDM dashed · OB blue/orange · FVG teal/red · BRK hatched · IFVG purple",
             transform=ax.transAxes, color=FG, fontsize=7, va="bottom", ha="right", alpha=0.8)
     fig.tight_layout()
     buf = io.BytesIO()

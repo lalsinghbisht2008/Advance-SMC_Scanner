@@ -151,3 +151,16 @@ def test_wick_above_hh_after_idm_taken_needs_its_own_idm():
     wk = walk_up(f.h, f.l, f.c, f.ph, f.pl, f.n)
     assert not any(e["kind"] == "BOS_UP" for e in wk["events"])
     assert wk["cand"] is None or wk["cand"][0] >= 126.0
+
+
+def test_seeded_protected_low_is_replaced_by_first_bos_leg_hl():
+    import numpy as np, pandas as pd
+    from smc.engine import walk_up
+    path = [100, 102, 105, 108, 110, 107, 104, 103, 106, 109, 113, 117, 120, 116, 112, 108, 104, 102, 107, 112, 118, 124, 130]
+    c = np.array(path, float); h = c + 1; l = c - 1; o = np.r_[c[0], c[:-1]]
+    df = pd.DataFrame(dict(open=o, high=h, low=l, close=c, volume=1.0),
+                      index=pd.date_range("2026-01-01", periods=len(c), freq="1h", tz="UTC"))
+    f = Frame.from_df(df, "1h", 1)
+    wk = walk_up(f.h, f.l, f.c, f.ph, f.pl, f.n, hl0=50.0, major_hl=True)
+    bos = [e for e in wk["events"] if e["kind"] == "BOS_UP"]
+    assert bos and bos[0]["hl"] > 90.0          # not the seeded 50

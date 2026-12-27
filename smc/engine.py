@@ -209,6 +209,7 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0, major_hl=Fa
     taken = None
     retrace_low = None
     retrace_idx = None
+    hl_bos = False                    # True once the protected low was set by a BOS of THIS run (not a seed)
     peak = -1e18                      # highest pivot high since the last BOS/CHoCH (even if it had no valid IDM)
     events = []
     for t in range(start, N):
@@ -245,13 +246,16 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0, major_hl=Fa
         if hl is not None and c[t] < hl:
             events.append({"idx": t, "kind": "CHOCH_DOWN", "level": hl, "level_idx": hl_idx})
             hl, hl_idx, cand, idm, taken, floor, peak = None, None, None, None, None, t, -1e18
+            hl_bos = False
             continue
         if taken is not None and t > taken and c[t] > cand[0]:
             # the IDM-sweep low is only a liquidity grab, not the HL.  HL = the swing low where the real
             # impulse leg (the one that breaks the HH) started: lowest pivot low after the sweep low.
             after = [x for x in pl if retrace_idx < x and x + n <= t and l[x] > retrace_low]
-            if major_hl and hl is not None:
+            if major_hl and hl is not None and hl_bos:
                 new_hl, new_idx = hl, hl_idx            # major mode: the protected low stays until a CHoCH
+            elif major_hl:
+                new_hl, new_idx = retrace_low, retrace_idx   # first BOS of the trend: the leg's low replaces any seed
             elif after:
                 x = min(after, key=lambda i: l[i])
                 new_hl, new_idx = l[x], x
@@ -262,6 +266,7 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0, major_hl=Fa
             events.append({"idx": t, "kind": "BOS_UP", "level": cand[0], "level_idx": cand[1],
                            "hl": new_hl, "hl_idx": new_idx})
             hl, hl_idx, floor = new_hl, new_idx, t
+            hl_bos = True
             cand = idm = taken = None
             peak = -1e18
     return {"events": events, "cand": cand, "idm": idm, "hl": hl, "hl_idx": hl_idx}
