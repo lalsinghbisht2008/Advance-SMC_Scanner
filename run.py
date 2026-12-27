@@ -92,7 +92,7 @@ def cmd_selftest(args) -> int:
     return 0 if ok else 1
 
 
-TF_DAYS = {"1d": 400, "4h": 90, "2h": 60, "1h": 35, "30m": 20, "15m": 10, "5m": 5, "1m": 2}
+from smc.mapper import TF_BARS, TF_DAYS
 
 
 def _chart_tfs(args, prov, spec, m, now) -> int:
@@ -108,7 +108,7 @@ def _chart_tfs(args, prov, spec, m, now) -> int:
             continue
         try:
             df = drop_unclosed(prov.candles(spec, tf, TF_DAYS[tf], now), tf, now, m.session_end)
-            png, mp = render_tf(sym, df, tf)
+            png, mp = render_tf(sym, df, tf, bars=TF_BARS.get(tf, 150))
         except Exception as e:
             print(f"{tf}: FAILED {type(e).__name__}: {e}")
             continue

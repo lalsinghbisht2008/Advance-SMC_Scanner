@@ -8,7 +8,10 @@ import pandas as pd
 
 from . import config as C
 
-TF_DAYS = {"1d": 400, "4h": 90, "2h": 60, "1h": 35, "30m": 20, "15m": 10, "5m": 5, "1m": 2}
+# history fetched (days): long enough that the walker sees the swing lows/BOS that still matter
+TF_DAYS = {"1d": 400, "4h": 365, "2h": 200, "1h": 150, "30m": 80, "15m": 45, "5m": 15, "1m": 5}
+# bars drawn per chart (structure is always computed on the full history)
+TF_BARS = {"1d": 160, "4h": 160, "2h": 160, "1h": 300, "30m": 220, "15m": 220, "5m": 220, "1m": 260}
 DEFAULT_TFS = ["4h", "1h", "15m", "1m"]
 _TF_RE = re.compile(r"^\d+[mhd]$", re.I)
 
@@ -79,7 +82,7 @@ def charts_for(symbol: str, tfs: list, now: Optional[pd.Timestamp] = None, provi
             continue
         try:
             df = drop_unclosed(prov.candles(spec, tf, TF_DAYS[tf], now), tf, now, m.session_end)
-            png, mp = render_tf(symbol, df, tf)
+            png, mp = render_tf(symbol, df, tf, bars=TF_BARS.get(tf, 150))
             out.append(dict(tf=tf, png=png, log=mp["log"][-6:], err=None))
         except Exception as e:
             out.append(dict(tf=tf, png=None, log=[], err=f"{type(e).__name__}: {e}"))

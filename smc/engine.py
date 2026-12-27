@@ -241,9 +241,19 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0):
             hl, hl_idx, cand, idm, taken, floor = None, None, None, None, None, t
             continue
         if taken is not None and t > taken and c[t] > cand[0]:
+            # the IDM-sweep low is only a liquidity grab, not the HL.  HL = the swing low where the real
+            # impulse leg (the one that breaks the HH) started: lowest pivot low after the sweep low.
+            after = [x for x in pl if retrace_idx < x and x + n <= t and l[x] > retrace_low]
+            if after:
+                x = min(after, key=lambda i: l[i])
+                new_hl, new_idx = l[x], x
+            elif hl is not None:
+                new_hl, new_idx = hl, hl_idx            # keep the existing protected low
+            else:
+                new_hl, new_idx = retrace_low, retrace_idx
             events.append({"idx": t, "kind": "BOS_UP", "level": cand[0], "level_idx": cand[1],
-                           "hl": retrace_low, "hl_idx": retrace_idx})
-            hl, hl_idx, floor = retrace_low, retrace_idx, t
+                           "hl": new_hl, "hl_idx": new_idx})
+            hl, hl_idx, floor = new_hl, new_idx, t
             cand = idm = taken = None
     return {"events": events, "cand": cand, "idm": idm, "hl": hl, "hl_idx": hl_idx}
 

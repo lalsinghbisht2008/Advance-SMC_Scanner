@@ -105,3 +105,19 @@ def test_idm_is_pullback_low_that_broke_prior_high_candle_low():
     ev = walk_up(f.h, f.l, f.c, f.ph, f.pl, f.n)["events"]
     taken = [e for e in ev if e["kind"] == "IDM_TAKEN"]
     assert taken and abs(taken[0]["level"] - 102.0) < 1e-9 and taken[0]["high"] == 121.0
+
+
+def test_hl_is_not_the_idm_sweep_low():
+    import numpy as np, pandas as pd
+    from smc.engine import walk_up
+    path = [100, 102, 105, 108, 110, 107, 104, 103, 106, 109, 113, 117, 120, 116, 112, 108, 104, 102,
+            100, 105, 108, 106, 110, 114, 118, 124, 126]
+    c = np.array(path, float)
+    h = c + 1; l = c - 1; o = np.r_[c[0], c[:-1]]
+    df = pd.DataFrame(dict(open=o, high=h, low=l, close=c, volume=1.0),
+                      index=pd.date_range("2026-01-01", periods=len(c), freq="1h", tz="UTC"))
+    f = Frame.from_df(df, "1h", 1)
+    ev = walk_up(f.h, f.l, f.c, f.ph, f.pl, f.n)["events"]
+    bos = [e for e in ev if e["kind"] == "BOS_UP"]
+    sweep_low = 99.0   # bar of close 100 = IDM-sweep extreme
+    assert bos and bos[0]["hl"] > sweep_low
