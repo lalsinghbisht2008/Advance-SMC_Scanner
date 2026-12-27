@@ -90,3 +90,18 @@ def test_trend_segments_alternate_and_marks_run():
     labs = [x[3] for x in m["lines"]]
     assert "BOS" in labs and set(labs) <= {"IDM", "BOS", "CHoCH"}
     assert fvg_zones(f) and order_blocks(f) and sweeps(f)
+
+
+def test_idm_is_pullback_low_that_broke_prior_high_candle_low():
+    import numpy as np, pandas as pd
+    from smc.engine import walk_up
+    # up-leg to 110, pullback breaks that candle's low to 103 (=IDM), up to 120, then sweep 103 -> BOS
+    path = [100, 102, 105, 108, 110, 107, 104, 103, 106, 109, 113, 117, 120, 116, 112, 108, 104, 102, 107, 112, 118, 124]
+    c = np.array(path, float)
+    h = c + 1; l = c - 1; o = np.r_[c[0], c[:-1]]
+    df = pd.DataFrame(dict(open=o, high=h, low=l, close=c, volume=1.0),
+                      index=pd.date_range("2026-01-01", periods=len(c), freq="1h", tz="UTC"))
+    f = Frame.from_df(df, "1h", 1)
+    ev = walk_up(f.h, f.l, f.c, f.ph, f.pl, f.n)["events"]
+    taken = [e for e in ev if e["kind"] == "IDM_TAKEN"]
+    assert taken and abs(taken[0]["level"] - 102.0) < 1e-9 and taken[0]["high"] == 121.0

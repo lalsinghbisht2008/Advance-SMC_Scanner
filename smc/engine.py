@@ -214,13 +214,18 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0):
         q = conf_h.get(t)
         if q is not None and q > floor and taken is None and (cand is None or h[q] > cand[0]):
             lows = [x for x in pl if floor < x < q and x + n <= t and (hl is None or l[x] > hl)]
-            if lows and hl is None:
+            prev = [p for p in ph if floor < p < q and h[p] < h[q]]
+            if lows and hl is None and not prev:
                 # leg origin (lowest pivot low) is the start of the leg, not an inducement
                 origin = min(lows, key=lambda x: l[x])
                 lows = [x for x in lows if x > origin]
-            if lows and zz > 0 and atr is not None:
+            if lows and prev:
+                # IDM rule: a swing high's highest candle has its LOW broken, the pullback makes a swing low,
+                # then the trend continues to a higher high.  That swing low is the IDM.
+                lows = [x for x in lows if any(p < x and l[x] < l[p] for p in prev)]
+            elif lows and zz > 0 and atr is not None:
                 sig = _zz_lows(h, l, ph, pl, n, floor, q, t, atr, zz)
-                lows = [x for x in lows if x in sig]       # only the start of a real impulse can be the IDM
+                lows = [x for x in lows if x in sig]       # first leg: only the start of a real impulse
             if lows:
                 cand, idm = (h[q], q), (l[lows[-1]], lows[-1])
             else:
