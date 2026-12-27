@@ -59,13 +59,15 @@ def build_map(f: Frame, max_age: int = 24, zz: float = ZZ) -> dict:
 
     def run(tr, start, hl0):
         g = frames[tr][0]
-        return walk_up(g.h, g.l, g.c, g.ph, g.pl, g.n, start=start, hl0=hl0, atr=g.atr, zz=zz, major_hl=True)["events"]
+        return walk_up(g.h, g.l, g.c, g.ph, g.pl, g.n, start=start, hl0=hl0, atr=g.atr, zz=zz, major_hl=True)
 
     trend, pos, hl0, guard = None, 0, None, 0
+    choch = None
     while pos < N - 1 and guard < 60:
         guard += 1
         if trend is None:
-            runs = {tr: run(tr, pos, None) for tr in frames}
+            wks = {tr: run(tr, pos, None) for tr in frames}
+            runs = {tr: w["events"] for tr, w in wks.items()}
             first = {tr: next((e["idx"] for e in ev if e["kind"] == "BOS_UP"), None) for tr, ev in runs.items()}
             valid = {tr: i for tr, i in first.items() if i is not None}
             if not valid:                           # no BOS yet: show the leg whose IDM sweep is the latest
@@ -74,20 +76,25 @@ def build_map(f: Frame, max_age: int = 24, zz: float = ZZ) -> dict:
                 _emit(f, g, sg, [e for e in runs[best] if e["kind"] == "IDM_TAKEN"][-1:], pos, lines, pts, rays, log)
                 break
             trend = min(valid, key=valid.get)
-            evs = runs[trend]
+            wk = wks[trend]
         else:
-            evs = run(trend, pos, hl0)
+            wk = run(trend, pos, hl0)
+        evs = wk["events"]
         g, sg = frames[trend]
         cut = next((i for i, e in enumerate(evs) if e["kind"] == "CHOCH_DOWN"), None)
         _emit(f, g, sg, evs if cut is None else evs[:cut + 1], pos, lines, pts, rays, log)
         if cut is None:
+            if wk.get("hl") is not None:               # live protected level: where the next CHoCH would happen
+                choch = (sg * wk["hl"], wk.get("hl_idx") if wk.get("hl_idx") is not None else pos, trend)
             break
         ch = evs[cut]
         x0 = ch.get("level_idx")
         x0 = pos if x0 is None else x0
         hh = float(g.h[max(x0, 0):ch["idx"] + 1].max())      # highest point of the broken trend = protected level
         trend, pos, hl0 = -trend, ch["idx"], -hh
-    return {"lines": lines, "pts": pts, "rays": rays, "log": log, "trend": trend or 0,
+    if choch:
+        log.append(f"live CHoCH level: {choch[0]:.2f} ({'close below' if choch[2] > 0 else 'close above'})")
+    return {"lines": lines, "pts": pts, "rays": rays, "log": log, "trend": trend or 0, "choch": choch,
             "state": state_for(f, max_age, zz)}
 
 

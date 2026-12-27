@@ -11,7 +11,7 @@ from . import config as C
 # history fetched (days): long enough that the walker sees the swing lows/BOS that still matter
 TF_DAYS = {"1d": 400, "4h": 365, "2h": 200, "1h": 150, "30m": 80, "15m": 45, "5m": 15, "1m": 5}
 # bars drawn per chart (structure is always computed on the full history)
-TF_BARS = {"1d": 160, "4h": 160, "2h": 160, "1h": 300, "30m": 220, "15m": 220, "5m": 220, "1m": 260}
+TF_BARS = {"1d": 140, "4h": 130, "2h": 140, "1h": 210, "30m": 180, "15m": 200, "5m": 200, "1m": 220}
 DEFAULT_TFS = ["4h", "1h", "15m", "1m"]
 _TF_RE = re.compile(r"^\d+[mhd]$", re.I)
 

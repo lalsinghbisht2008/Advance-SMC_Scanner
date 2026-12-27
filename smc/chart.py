@@ -27,7 +27,7 @@ def _candles(ax, df: pd.DataFrame):
     col = np.where(c >= o, UP, DN)
     ax.vlines(x, l, h, colors=col, linewidth=0.8, zorder=2)
     ax.bar(x, np.maximum(abs(c - o), (h.max() - l.min()) * 0.0015), bottom=np.minimum(o, c),
-           color=col, width=0.7, zorder=3)
+           color=col, width=0.8, zorder=3)
 
 
 def _style(ax, df: pd.DataFrame, title: str, extra_right: int):
@@ -122,7 +122,7 @@ def draw_structure(ax, htf_df: pd.DataFrame, htf_tf: str, symbol: str, bars: int
         ax.hlines(price, a, b, colors=col, linewidth=1.2, linestyles=ls, zorder=4)
         key = (round((a + b) / 4), round(price / max(price * 0.004, 1e-9)))
         used[key] = used.get(key, 0) + 1
-        ax.text((a + b) / 2, price, f" {label} ", color="white", fontsize=7.5, ha="center",
+        ax.text((a + b) / 2, price, f" {label} {price:,.0f} " if label in ("BOS", "CHoCH") else f" {label} ", color="white", fontsize=7.5, ha="center",
                 va="bottom" if used[key] == 1 else "top", zorder=5,
                 bbox=dict(facecolor=col, edgecolor="none", pad=1.0, alpha=0.85))
     for x0, xe, price, label, side in m["rays"]:          # LL/HH/LH/HL levels extended until broken
@@ -132,6 +132,22 @@ def draw_structure(ax, htf_df: pd.DataFrame, htf_tf: str, symbol: str, bars: int
         a = max(x0 - off, 0)
         b = (xe - off) if xe is not None else len(d) + 6
         ax.hlines(price, a, b, colors=col, linewidth=0.8, linestyles=(0, (4, 3)), alpha=0.6, zorder=3)
+    ch = m.get("choch")
+    if ch:
+        price, x0, tr = ch
+        lo, hi = ax.get_ylim()
+        rng = hi - lo
+        far = price < lo - rng * 0.35 or price > hi + rng * 0.35
+        if not far:                                   # keep the live CHoCH level inside the picture
+            if price < lo:
+                ax.set_ylim(price - rng * 0.05, hi)
+            elif price > hi:
+                ax.set_ylim(lo, price + rng * 0.05)
+            a = max(x0 - off, 0)
+            ax.hlines(price, a, len(d) + 11, colors=BEAR, linewidth=1.4, linestyles=(0, (6, 3)), zorder=4)
+            ax.text(len(d) + 11, price, f" CHoCH {price:,.0f}\n ({'close below' if tr > 0 else 'close above'}) ",
+                    color="white", fontsize=7.5, va="center", ha="right", zorder=7, clip_on=True,
+                    bbox=dict(facecolor=BEAR, edgecolor="none", pad=1.5, alpha=0.9))
     seen = {}
     for idx, price, label, side in pts:
         up = label in ("HH", "LH")
@@ -228,7 +244,7 @@ def render_structure_only(symbol: str, htf_df: pd.DataFrame, htf_tf: str, ltf_df
 
 def render_tf(symbol: str, df: pd.DataFrame, tf: str, htf_n: int = 3, bars: int = 120) -> tuple:
     """One timeframe, SMC structure marking only. Returns (png_bytes, map)."""
-    fig, ax = plt.subplots(1, 1, figsize=(12, 6.5))
+    fig, ax = plt.subplots(1, 1, figsize=(14, 8))
     fig.patch.set_facecolor(BG)
     m = draw_structure(ax, df, tf, symbol, bars=bars, htf_n=htf_n)
     txt = [{1: "Trend: UPTREND (HH/HL)", -1: "Trend: DOWNTREND (LL/LH)", 0: "Trend: no BOS yet (range)"}[m["trend"]]]
@@ -237,11 +253,14 @@ def render_tf(symbol: str, df: pd.DataFrame, tf: str, htf_n: int = 3, bars: int 
             txt.append(f"{side}: IDM swept @ {d['level']:.2f}")
         elif d["state"] == "WAIT":
             txt.append(f"{side}: IDM {d['level']:.2f} not swept yet")
+    if m.get("choch"):
+        cp, _, ctr = m["choch"]
+        txt.append(f"CHoCH level: {cp:,.0f} ({'close below' if ctr > 0 else 'close above'})")
     ax.text(0.01, 0.02, "\n".join(txt), transform=ax.transAxes, color="#ff9800", fontsize=9, va="bottom")
     ax.text(0.99, 0.02, "BOS green · CHoCH red · IDM dashed · OB blue/orange · FVG teal/red · BRK hatched · IFVG purple",
             transform=ax.transAxes, color=FG, fontsize=7, va="bottom", ha="right", alpha=0.8)
     fig.tight_layout()
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=110, facecolor=BG)
+    fig.savefig(buf, format="png", dpi=115, facecolor=BG)
     plt.close(fig)
     return buf.getvalue(), m
