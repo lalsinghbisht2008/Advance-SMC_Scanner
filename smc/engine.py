@@ -213,7 +213,11 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0):
     events = []
     for t in range(start, N):
         q = conf_h.get(t)
-        if q is not None and q > floor and taken is None and h[q] > peak and (cand is None or h[q] > cand[0]):
+        if q is not None and q > floor and h[q] > peak and (cand is None or h[q] > cand[0]):
+            # a pivot ABOVE the candidate (wick without a close = liquidity grab) replaces it, even after its IDM was
+            # taken: the higher high needs its own IDM before it is a valid HH.
+            if taken is not None:
+                taken = retrace_low = retrace_idx = None
             lows = [x for x in pl if floor < x < q and x + n <= t and (hl is None or l[x] > hl)]
             prev = [p for p in ph if floor < p < q and h[p] < h[q]]
             if lows and hl is None and not prev:

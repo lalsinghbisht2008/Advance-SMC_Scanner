@@ -135,3 +135,19 @@ def test_lower_high_after_peak_is_never_a_hh():
     f = Frame.from_df(df, "1h", 1)
     wk = walk_up(f.h, f.l, f.c, f.ph, f.pl, f.n)
     assert wk["cand"] is None or wk["cand"][0] >= 131.0
+
+
+def test_wick_above_hh_after_idm_taken_needs_its_own_idm():
+    import numpy as np, pandas as pd
+    from smc.engine import walk_up
+    base = [100, 102, 105, 108, 110, 107, 104, 103, 106, 109, 113, 117, 120, 116, 112, 108, 104, 102, 107, 112,
+            116, 114, 111, 108, 113, 117, 119, 115]
+    c = np.array(base, float); h = c + 1; l = c - 1
+    h[26] = 126.0                       # wick far above the 121 HH, closes stay below it
+    o = np.r_[c[0], c[:-1]]
+    df = pd.DataFrame(dict(open=o, high=h, low=l, close=c, volume=1.0),
+                      index=pd.date_range("2026-01-01", periods=len(c), freq="1h", tz="UTC"))
+    f = Frame.from_df(df, "1h", 1)
+    wk = walk_up(f.h, f.l, f.c, f.ph, f.pl, f.n)
+    assert not any(e["kind"] == "BOS_UP" for e in wk["events"])
+    assert wk["cand"] is None or wk["cand"][0] >= 126.0
