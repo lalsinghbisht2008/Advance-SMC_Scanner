@@ -189,7 +189,7 @@ def _zz_lows(h, l, ph, pl, n, lo, q, t, atr, k):
     return {i for i, _, ty in kept if ty == "L"}
 
 
-def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0):
+def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0, major_hl=False):
     """Bullish structure walker with INDUCEMENT (IDM) validation.
 
     candidate high  = confirmed pivot high; its IDM = last pivot low in its left leg
@@ -250,7 +250,9 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0):
             # the IDM-sweep low is only a liquidity grab, not the HL.  HL = the swing low where the real
             # impulse leg (the one that breaks the HH) started: lowest pivot low after the sweep low.
             after = [x for x in pl if retrace_idx < x and x + n <= t and l[x] > retrace_low]
-            if after:
+            if major_hl and hl is not None:
+                new_hl, new_idx = hl, hl_idx            # major mode: the protected low stays until a CHoCH
+            elif after:
                 x = min(after, key=lambda i: l[i])
                 new_hl, new_idx = l[x], x
             elif hl is not None:

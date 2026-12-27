@@ -59,7 +59,7 @@ def build_map(f: Frame, max_age: int = 24, zz: float = ZZ) -> dict:
 
     def run(tr, start, hl0):
         g = frames[tr][0]
-        return walk_up(g.h, g.l, g.c, g.ph, g.pl, g.n, start=start, hl0=hl0, atr=g.atr, zz=zz)["events"]
+        return walk_up(g.h, g.l, g.c, g.ph, g.pl, g.n, start=start, hl0=hl0, atr=g.atr, zz=zz, major_hl=True)["events"]
 
     trend, pos, hl0, guard = None, 0, None, 0
     while pos < N - 1 and guard < 60:
