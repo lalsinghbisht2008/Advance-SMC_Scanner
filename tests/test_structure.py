@@ -121,3 +121,17 @@ def test_hl_is_not_the_idm_sweep_low():
     bos = [e for e in ev if e["kind"] == "BOS_UP"]
     sweep_low = 99.0   # bar of close 100 = IDM-sweep extreme
     assert bos and bos[0]["hl"] > sweep_low
+
+
+def test_lower_high_after_peak_is_never_a_hh():
+    import numpy as np, pandas as pd
+    from smc.engine import walk_up
+    # BOS leg peaks at 130 (no IDM inside that leg), then a LOWER high 118 forms: must not become the HH candidate
+    path = [100, 102, 105, 108, 110, 107, 104, 103, 106, 109, 113, 117, 120, 116, 112, 108, 104, 102, 107, 112,
+            118, 124, 130, 126, 122, 119, 123, 118, 114, 111]
+    c = np.array(path, float); h = c + 1; l = c - 1; o = np.r_[c[0], c[:-1]]
+    df = pd.DataFrame(dict(open=o, high=h, low=l, close=c, volume=1.0),
+                      index=pd.date_range("2026-01-01", periods=len(c), freq="1h", tz="UTC"))
+    f = Frame.from_df(df, "1h", 1)
+    wk = walk_up(f.h, f.l, f.c, f.ph, f.pl, f.n)
+    assert wk["cand"] is None or wk["cand"][0] >= 131.0

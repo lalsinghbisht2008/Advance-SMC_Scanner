@@ -209,10 +209,11 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0):
     taken = None
     retrace_low = None
     retrace_idx = None
+    peak = -1e18                      # highest pivot high since the last BOS/CHoCH (even if it had no valid IDM)
     events = []
     for t in range(start, N):
         q = conf_h.get(t)
-        if q is not None and q > floor and taken is None and (cand is None or h[q] > cand[0]):
+        if q is not None and q > floor and taken is None and h[q] > peak and (cand is None or h[q] > cand[0]):
             lows = [x for x in pl if floor < x < q and x + n <= t and (hl is None or l[x] > hl)]
             prev = [p for p in ph if floor < p < q and h[p] < h[q]]
             if lows and hl is None and not prev:
@@ -230,6 +231,7 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0):
                 cand, idm = (h[q], q), (l[lows[-1]], lows[-1])
             else:
                 cand = idm = None
+            peak = h[q]
         if cand is not None and taken is None and t > cand[1] and l[t] < idm[0]:
             taken, retrace_low, retrace_idx = t, l[t], t
             events.append({"idx": t, "kind": "IDM_TAKEN", "level": idm[0], "idm_idx": idm[1],
@@ -238,7 +240,7 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0):
             retrace_low, retrace_idx = l[t], t
         if hl is not None and c[t] < hl:
             events.append({"idx": t, "kind": "CHOCH_DOWN", "level": hl, "level_idx": hl_idx})
-            hl, hl_idx, cand, idm, taken, floor = None, None, None, None, None, t
+            hl, hl_idx, cand, idm, taken, floor, peak = None, None, None, None, None, t, -1e18
             continue
         if taken is not None and t > taken and c[t] > cand[0]:
             # the IDM-sweep low is only a liquidity grab, not the HL.  HL = the swing low where the real
@@ -255,6 +257,7 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0):
                            "hl": new_hl, "hl_idx": new_idx})
             hl, hl_idx, floor = new_hl, new_idx, t
             cand = idm = taken = None
+            peak = -1e18
     return {"events": events, "cand": cand, "idm": idm, "hl": hl, "hl_idx": hl_idx}
 
 
