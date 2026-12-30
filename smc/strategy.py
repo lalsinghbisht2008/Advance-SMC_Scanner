@@ -6,11 +6,14 @@ from typing import Optional
 
 import pandas as pd
 
+import logging
+
 from .config import Market, Profile
 from .engine import Info, Params, Setup, find_setups
 from .levels import key_levels
 from .utils import drop_unclosed, staleness_minutes, tf_delta
 
+log = logging.getLogger("smc.strategy")
 
 HTF_IDM_ZZ = 2.0      # HTF IDM must follow a >= 2xATR swing (ignores small wiggles)
 
@@ -58,6 +61,9 @@ def analyze(market: Market, profile: Profile, symbol: str, raw: dict, now: pd.Ti
                 levels += key_levels(drop_unclosed(d, tf, now, market.session_end), tf)
             except Exception:                      # a broken level set must never stop the scan
                 pass
+    if levels:
+        log.debug("%s %s key levels: %s", symbol, profile.name,
+                  ", ".join(f"{x['tf']} {x['kind']} {x['level']:.2f}" for x in levels))
     found = find_setups(ltf, htf, daily, profile.ltf, profile.htf, p, info, levels=levels)
 
     last_local = market.local(ltf.index[-1])
