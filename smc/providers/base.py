@@ -69,6 +69,9 @@ class Provider:
         }
         if profile.use_daily:
             raw["daily"] = self.daily_context(spec, now)
+        from ..config import LEVEL_DAYS
+        for tf in getattr(profile, "level_tfs", ()):
+            raw[f"lvl_{tf}"] = self.candles(spec, tf, LEVEL_DAYS.get(tf, 60), now)
         return raw
 
     def daily_context(self, spec, now: pd.Timestamp) -> pd.DataFrame:

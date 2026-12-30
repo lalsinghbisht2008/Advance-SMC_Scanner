@@ -8,6 +8,7 @@ import pandas as pd
 
 from .config import Market, Profile
 from .engine import Info, Params, Setup, find_setups
+from .levels import key_levels
 from .utils import drop_unclosed, staleness_minutes, tf_delta
 
 
@@ -49,7 +50,15 @@ def analyze(market: Market, profile: Profile, symbol: str, raw: dict, now: pd.Ti
         return [], ltf, "stale data"
 
     info = Info(killzone=market.in_killzone, eod_flags=market.eod_flags(ltf.index, tf_delta(profile.ltf)))
-    found = find_setups(ltf, htf, daily, profile.ltf, profile.htf, p, info)
+    levels = []
+    for tf in getattr(profile, "level_tfs", ()):
+        d = raw.get(f"lvl_{tf}")
+        if d is not None and len(d) > 60:
+            try:
+                levels += key_levels(drop_unclosed(d, tf, now, market.session_end), tf)
+            except Exception:                      # a broken level set must never stop the scan
+                pass
+    found = find_setups(ltf, htf, daily, profile.ltf, profile.htf, p, info, levels=levels)
 
     last_local = market.local(ltf.index[-1])
     out = []

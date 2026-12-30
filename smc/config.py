@@ -160,6 +160,7 @@ class Profile:
     htf_days: int
     use_daily: bool = True
     description: str = ""
+    level_tfs: tuple = ()          # extra timeframes whose IDM / CHoCH levels act as liquidity pools
 
 
 PROFILES = {
@@ -178,13 +179,17 @@ PROFILES = {
                     description="Index: 1H liquidity+structure -> 1M entry"),
     "i15m1": Profile("i15m1", htf="15m", ltf="1m", ltf_days=3, htf_days=10, use_daily=True,
                      description="Index: PDH/PDL + 15M structure/POI -> 1M entry"),
+    "lvl1m": Profile("lvl1m", htf="15m", ltf="1m", ltf_days=3, htf_days=45, use_daily=True, level_tfs=("15m", "1h"),
+                     description="Index: 15m/1h IDM + CHoCH level sweep -> 1M MSS/IDM/OB entry"),
     "i4h1": Profile("i4h1", htf="4h", ltf="1m", ltf_days=3, htf_days=90,
                     description="Index: 4H liquidity+structure -> 1M entry"),
     "swing": Profile("swing", htf="1d", ltf="1h", ltf_days=60, htf_days=400, use_daily=False,
                      description="Swing: Daily liquidity -> 1H execution"),
 }
-DEFAULT_PROFILES = {"india": ["15m"], "index": ["i4h15", "i1h15", "i1d15", "i15m1", "i1h1", "i4h1"],
+DEFAULT_PROFILES = {"india": ["15m"], "index": ["i4h15", "i1h15", "i1d15", "i15m1", "lvl1m", "i1h1", "i4h1"],
                     "mcx": ["15m"], "crypto": ["15m"], "forex": ["15m"]}
+
+LEVEL_DAYS = {"15m": 45, "1h": 150, "4h": 365}      # history fetched for level_tfs
 
 # --------------------------------------------------------------------------- misc
 SCAN_WORKERS = 4

@@ -369,13 +369,13 @@ class Info:
 
 
 def detect_long(ltf: Frame, htf: Frame, daily: Optional[Frame], p: Params, info: Info,
-                targets_src: Optional[tuple] = None) -> list:
+                targets_src: Optional[tuple] = None, extra_pools: Optional[list] = None) -> list:
     """Bullish setups in the frame orientation. `targets_src` = (ltf, htf, daily)
     in the OPPOSITE orientation, used to read buy-side liquidity as targets."""
     N = len(ltf)
     if N < 60 or len(htf) < 20:
         return []
-    pools = pools_low(ltf, htf, daily, p)
+    pools = pools_low(ltf, htf, daily, p) + list(extra_pools or [])
     trend = htf_bias(htf, p.htf_idm_zz)
     hst = htf_idm_state(htf, p.htf_idm_max_age, p.htf_idm_zz)
     if p.require_htf_idm and hst["state"] != "SWEPT":
@@ -442,15 +442,17 @@ def detect_long(ltf: Frame, htf: Frame, daily: Optional[Frame], p: Params, info:
         if not disp:
             continue
         fvg = None
+        fk = None
         for k in range(ext + 1, min(m + 1, N - 1)):
             if ltf.l[k + 1] > ltf.h[k - 1]:
                 gap = (ltf.h[k - 1], ltf.l[k + 1])
                 if fvg is None or (gap[1] - gap[0]) > (fvg[1] - fvg[0]):
-                    fvg = gap
+                    fvg, fk = gap, k
         if p.require_fvg and fvg is None:
             continue
         ob = None
-        for j in range(ext, max(ext - p.ob_search, 0) - 1, -1):
+        # order block = last bearish candle BEFORE the impulse candle that left the imbalance
+        for j in range((fk - 1) if fk is not None else ext, max(ext - p.ob_search, 0) - 1, -1):
             if ltf.c[j] < ltf.o[j]:
                 ob = (ltf.l[j], ltf.h[j])
                 break
@@ -591,15 +593,30 @@ def _unflip(s: Setup) -> Setup:
     )
 
 
-def find_setups(ltf_df, htf_df, daily_df, ltf_tf: str, htf_tf: str, p: Params, info: Info) -> list:
+def _level_pools(levels, last_close: float, flip: bool) -> list:
+    """IDM / CHoCH levels of other timeframes as pools in the frame's orientation (longs: levels BELOW price)."""
+    out = []
+    for L in levels or []:
+        lv = L["level"]
+        w = 4 if L["tf"] in ("1h", "4h") else 3
+        if not flip and lv < last_close:
+            out.append(Pool(lv, f"{L['tf']} {L['kind']}", w, L["known_at"]))
+        elif flip and lv > last_close:
+            out.append(Pool(-lv, f"{L['tf']} {L['kind']}", w, L["known_at"]))
+    return out
+
+
+def find_setups(ltf_df, htf_df, daily_df, ltf_tf: str, htf_tf: str, p: Params, info: Info, levels=None) -> list:
     """Run the model for both directions on CLOSED candles. Returns Setup objects
     in real prices (SELL setups are un-inverted)."""
     ltf = Frame.from_df(ltf_df, ltf_tf, p.swing_n, p.atr_n)
     htf = Frame.from_df(htf_df, htf_tf, p.htf_swing_n, p.atr_n)
     daily = Frame.from_df(daily_df, "1d", 2, p.atr_n) if daily_df is not None and len(daily_df) >= 2 else None
-    out = detect_long(ltf, htf, daily, p, info, (ltf.flip(), htf.flip(), daily.flip() if daily else None))
+    last = float(ltf.c[-1])
+    out = detect_long(ltf, htf, daily, p, info, (ltf.flip(), htf.flip(), daily.flip() if daily else None),
+                      _level_pools(levels, last, False))
     fl, fh, fd = ltf.flip(), htf.flip(), (daily.flip() if daily else None)
     fi = Info(killzone=info.killzone, eod_flags=info.eod_flags)
-    for s in detect_long(fl, fh, fd, p, fi, (ltf, htf, daily)):
+    for s in detect_long(fl, fh, fd, p, fi, (ltf, htf, daily), _level_pools(levels, last, True)):
         out.append(_unflip(s))
     return out

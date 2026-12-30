@@ -164,3 +164,41 @@ def test_seeded_protected_low_is_replaced_by_first_bos_leg_hl():
     wk = walk_up(f.h, f.l, f.c, f.ph, f.pl, f.n, hl0=50.0, major_hl=True)
     bos = [e for e in wk["events"] if e["kind"] == "BOS_UP"]
     assert bos and bos[0]["hl"] > 90.0          # not the seeded 50
+
+
+def test_key_levels_and_level_pools():
+    import numpy as np, pandas as pd
+    from smc.levels import key_levels
+    from smc.engine import _level_pools
+    rng = np.random.default_rng(3)
+    n = 700
+    c = np.cumsum(rng.normal(0, 1, n)) + 100
+    o = np.r_[c[0], c[:-1]]
+    h = np.maximum(o, c) + abs(rng.normal(0, .4, n)); l = np.minimum(o, c) - abs(rng.normal(0, .4, n))
+    df = pd.DataFrame(dict(open=o, high=h, low=l, close=c, volume=1.0),
+                      index=pd.date_range("2026-01-01", periods=n, freq="1h", tz="UTC"))
+    lv = key_levels(df, "1h")
+    assert lv and {x["kind"] for x in lv} <= {"IDM", "CHoCH"}
+    last = float(c[-1])
+    longs = _level_pools(lv, last, False)
+    shorts = _level_pools(lv, last, True)
+    assert all(p.level < last for p in longs) and all(-p.level > last for p in shorts)
+    assert len(longs) + len(shorts) == len([x for x in lv if x["level"] != last])
+
+
+def test_analyze_with_level_profile_runs():
+    import numpy as np, pandas as pd
+    from smc import config as C
+    from smc.strategy import analyze
+    rng = np.random.default_rng(5)
+    def mk(n, freq, vol):
+        c = np.cumsum(rng.normal(0, vol, n)) + 25000
+        o = np.r_[c[0], c[:-1]]
+        h = np.maximum(o, c) + abs(rng.normal(0, vol / 2, n)); l = np.minimum(o, c) - abs(rng.normal(0, vol / 2, n))
+        return pd.DataFrame(dict(open=o, high=h, low=l, close=c, volume=1.0),
+                            index=pd.date_range("2026-01-05 03:45", periods=n, freq=freq, tz="UTC"))
+    raw = {"ltf": mk(900, "1min", 3), "htf": mk(300, "15min", 12), "daily": mk(30, "1D", 80),
+           "lvl_15m": mk(400, "15min", 12), "lvl_1h": mk(400, "1h", 30)}
+    now = raw["ltf"].index[-1] + pd.Timedelta(minutes=1)
+    setups, _, note = analyze(C.MARKETS["index"], C.PROFILES["lvl1m"], "NIFTY", raw, now)
+    assert isinstance(setups, list)
