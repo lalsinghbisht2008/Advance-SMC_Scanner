@@ -189,7 +189,7 @@ def _zz_lows(h, l, ph, pl, n, lo, q, t, atr, k):
     return {i for i, _, ty in kept if ty == "L"}
 
 
-def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0, major_hl=False):
+def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0, major_hl=False, choch_hold=0):
     """Bullish structure walker with INDUCEMENT (IDM) validation.
 
     candidate high  = confirmed pivot high; its IDM = last pivot low in its left leg
@@ -243,7 +243,16 @@ def walk_up(h, l, c, ph, pl, n, start=0, hl0=None, atr=None, zz=0.0, major_hl=Fa
                            "high": cand[0], "high_idx": cand[1]})
         elif taken is not None and l[t] < retrace_low:
             retrace_low, retrace_idx = l[t], t
-        if hl is not None and c[t] < hl:
+        if hl is not None and c[t] < hl and choch_hold > 0:
+            nxt = c[t + 1:t + 1 + choch_hold]
+            if (nxt > hl).any() or len(nxt) < choch_hold:
+                pass                                # reclaimed (= liquidity sweep) or not confirmed yet
+            else:
+                events.append({"idx": t, "kind": "CHOCH_DOWN", "level": hl, "level_idx": hl_idx})
+                hl, hl_idx, cand, idm, taken, floor, peak = None, None, None, None, None, t, -1e18
+                hl_bos = False
+                continue
+        elif hl is not None and c[t] < hl:
             events.append({"idx": t, "kind": "CHOCH_DOWN", "level": hl, "level_idx": hl_idx})
             hl, hl_idx, cand, idm, taken, floor, peak = None, None, None, None, None, t, -1e18
             hl_bos = False

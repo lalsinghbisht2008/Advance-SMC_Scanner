@@ -282,3 +282,11 @@ def test_limiter_30min_budget_raises_instead_of_freezing():
         rl.acquire()
     with _p.raises(DataError, match="budget"):
         rl.acquire()
+
+
+def test_index_market_is_scanned_first(monkeypatch):
+    from smc import runner
+    seen = []
+    monkeypatch.setattr(runner, "scan_market", lambda m, *a, **k: seen.append(m.name) or {"market": m.name})
+    runner.run_once(["india", "mcx", "index"], dry_run=True, tg=object(), state=object())
+    assert seen[0] == "index"

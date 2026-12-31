@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import os
 from typing import Optional
 
 import matplotlib
@@ -66,10 +67,10 @@ OBC = {"bull": ("#4f8cff", "OB"), "bear": ("#ff9800", "OB"), "brk_bear": ("#ff98
 LINE = {"BOS": (BULL, "-"), "CHoCH": (BEAR, "-"), "MSS": ("#e6c229", "-"), "IDM": ("#ff9800", (0, (4, 3)))}
 
 
-def _zones(ax, f, off: int, nbars: int, right: int):
+def _zones(ax, f, off: int, nbars: int, right: int, fvg: bool = False):
     from .marks import fvg_zones, order_blocks, visible
     n = len(f)
-    for z in visible(fvg_zones(f), n, off, keep_recent=0, per_kind=2):
+    for z in (visible(fvg_zones(f), n, off, keep_recent=0, per_kind=2) if fvg else []):
         col, lab = ZONE[z["kind"]]
         x0 = max(z["start"] - off, 0)
         x1 = (z["end"] - off) if z["end"] is not None else nbars + right
@@ -108,7 +109,7 @@ def draw_structure(ax, htf_df: pd.DataFrame, htf_tf: str, symbol: str, bars: int
     _candles(ax, d)
     _style(ax, d, f"{symbol} · {htf_tf} structure", extra_right=12)
     if marks:
-        _zones(ax, f, off, len(d), 10)
+        _zones(ax, f, off, len(d), 10, fvg=os.environ.get("SMC_ZONES", "ob") == "all")
         _sweeps(ax, f, off)
     pts = sorted([p for p in m["pts"] if p[0] >= off], key=lambda p: p[0])
     if len(pts) > 1:                                    # zig-zag through the confirmed swings (like the reference)
@@ -257,7 +258,7 @@ def render_tf(symbol: str, df: pd.DataFrame, tf: str, htf_n: int = 3, bars: int 
         cp, _, ctr = m["choch"]
         txt.append(f"CHoCH level: {cp:,.0f} ({'close below' if ctr > 0 else 'close above'})")
     ax.text(0.01, 0.02, "\n".join(txt), transform=ax.transAxes, color="#ff9800", fontsize=9, va="bottom")
-    ax.text(0.99, 0.02, "BOS green · CHoCH red · MSS yellow · IDM dashed · OB blue/orange · FVG teal/red · BRK hatched · IFVG purple",
+    ax.text(0.99, 0.02, "BOS green · CHoCH red · MSS yellow · IDM dashed · OB = order block (blue buy / orange sell) · BRK = breaker (hatched)",
             transform=ax.transAxes, color=FG, fontsize=7, va="bottom", ha="right", alpha=0.8)
     fig.tight_layout()
     buf = io.BytesIO()

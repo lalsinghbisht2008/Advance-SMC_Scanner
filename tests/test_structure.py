@@ -202,3 +202,18 @@ def test_analyze_with_level_profile_runs():
     now = raw["ltf"].index[-1] + pd.Timedelta(minutes=1)
     setups, _, note = analyze(C.MARKETS["index"], C.PROFILES["lvl1m"], "NIFTY", raw, now)
     assert isinstance(setups, list)
+
+
+def test_choch_needs_the_break_to_hold():
+    import numpy as np, pandas as pd
+    from smc.engine import walk_up
+    def run(path, hold):
+        c = np.array(path, float); h = c + 1; l = c - 1; o = np.r_[c[0], c[:-1]]
+        df = pd.DataFrame(dict(open=o, high=h, low=l, close=c, volume=1.0),
+                          index=pd.date_range("2026-01-01", periods=len(c), freq="1h", tz="UTC"))
+        f = Frame.from_df(df, "1h", 1)
+        return [e["kind"] for e in walk_up(f.h, f.l, f.c, f.ph, f.pl, f.n, hl0=100.0, choch_hold=hold)["events"]]
+    wick = [105, 106, 108, 107, 109, 99, 108, 110, 112, 111, 113, 115]      # one close below, then reclaimed
+    real = [105, 106, 108, 107, 109, 99, 98, 97, 96, 95, 94, 93]            # stays below
+    assert "CHOCH_DOWN" in run(wick, 0) and "CHOCH_DOWN" not in run(wick, 3)
+    assert "CHOCH_DOWN" in run(real, 3)

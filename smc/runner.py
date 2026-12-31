@@ -202,6 +202,8 @@ def run_once(market_names: list, profile_names: Optional[list] = None, dry_run: 
     state = state or State()
     tg = tg or Telegram()
     out = []
+    # NIFTY / BANKNIFTY / SENSEX first: their alerts must never wait behind the stock sweep
+    market_names = sorted(market_names, key=lambda n: (n != "index", n))
     for name in market_names:
         m = C.MARKETS[name]
         profiles = profile_names or C.DEFAULT_PROFILES[name]

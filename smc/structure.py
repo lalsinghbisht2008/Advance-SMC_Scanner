@@ -60,7 +60,7 @@ def build_map(f: Frame, max_age: int = 24, zz: float = ZZ) -> dict:
 
     def run(tr, start, hl0):
         g = frames[tr][0]
-        return walk_up(g.h, g.l, g.c, g.ph, g.pl, g.n, start=start, hl0=hl0, atr=g.atr, zz=zz, major_hl=True)
+        return walk_up(g.h, g.l, g.c, g.ph, g.pl, g.n, start=start, hl0=hl0, atr=g.atr, zz=zz, major_hl=True, choch_hold=3)
 
     trend, pos, hl0, guard = None, 0, None, 0
     choch = None
@@ -105,6 +105,9 @@ def build_map(f: Frame, max_age: int = 24, zz: float = ZZ) -> dict:
             if w2:
                 log.append("internal (counter-trend) structure:")
                 _emit(f, gc, sgc, w2 if cut2 is None else w2[:cut2 + 1], max(ext), lines, pts, rays, log, internal=True)
+    seen_l, seen_p = set(), set()
+    lines = [x for x in lines if not ((x[3], round(x[2], 2), x[1]) in seen_l or seen_l.add((x[3], round(x[2], 2), x[1])))]
+    pts = [x for x in pts if not ((x[0], x[2]) in seen_p or seen_p.add((x[0], x[2])))]
     if choch:
         log.append(f"live CHoCH level: {choch[0]:.2f} ({'close below' if choch[2] > 0 else 'close above'})")
     return {"lines": lines, "pts": pts, "rays": rays, "log": log, "trend": trend or 0, "choch": choch,

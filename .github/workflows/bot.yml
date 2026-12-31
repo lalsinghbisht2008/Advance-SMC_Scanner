@@ -3,9 +3,11 @@ name: telegram-structure-bot
 # Keeps the Telegram bot (type NIFTY / BPCL / BTCUSDT in the chat -> 4H/1H/15m structure charts) running
 # without any computer: each run listens for ~5h50m, a new run is started every hour and waits in the queue,
 # so the next one takes over the moment the old one ends.
+# NOTE: the hourly schedule is OFF on purpose. A private repo only has 2000 free Actions minutes per month and this
+# bot would use ~43,000.  Turn the schedule on ONLY if the repo is public (Actions are free there):
+#   schedule:
+#     - cron: "7 * * * *"
 on:
-  schedule:
-    - cron: "7 * * * *"
   workflow_dispatch:
 
 concurrency:

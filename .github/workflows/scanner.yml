@@ -49,7 +49,10 @@ jobs:
         run: |
           MARKET="${{ github.event.inputs.market || 'auto' }}"
           DRY="${{ github.event.inputs.dry_run || 'false' }}"
-          if [ "$DRY" = "true" ]; then python run.py scan --market "$MARKET" --dry-run; else python run.py scan --market "$MARKET"; fi
+          # index (NIFTY/BANKNIFTY/SENSEX) is scanned FIRST in every run; stocks run in small batches after it
+          # so the Upstox rate limit (2000 calls / 30 min) always leaves room for the index scans.
+          ARGS="--market $MARKET --batch-size 40"
+          if [ "$DRY" = "true" ]; then python run.py scan $ARGS --dry-run; else python run.py scan $ARGS; fi
       - name: Save state (active trades / history)
         run: |
           git config user.name "smc-scanner-bot"
