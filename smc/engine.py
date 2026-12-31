@@ -378,7 +378,8 @@ class Info:
 
 
 def detect_long(ltf: Frame, htf: Frame, daily: Optional[Frame], p: Params, info: Info,
-                targets_src: Optional[tuple] = None, extra_pools: Optional[list] = None) -> list:
+                targets_src: Optional[tuple] = None, extra_pools: Optional[list] = None,
+                extra_targets: Optional[list] = None) -> list:
     """Bullish setups in the frame orientation. `targets_src` = (ltf, htf, daily)
     in the OPPOSITE orientation, used to read buy-side liquidity as targets."""
     N = len(ltf)
@@ -397,6 +398,7 @@ def detect_long(ltf: Frame, htf: Frame, daily: Optional[Frame], p: Params, info:
     bsl = []
     if targets_src is not None:
         bsl = [(-x.level, x) for x in pools_low(*targets_src, p)]   # un-invert to this frame's prices
+    bsl = bsl + [(x.level, x) for x in (extra_targets or [])]      # IDM / CHoCH levels of the higher timeframes
     setups: list[Setup] = []
 
     for pool in pools:
@@ -615,6 +617,18 @@ def _level_pools(levels, last_close: float, flip: bool) -> list:
     return out
 
 
+def _level_targets(levels, last_close: float, flip: bool) -> list:
+    """Levels ABOVE price (in the frame's orientation) that can serve as take-profit liquidity."""
+    out = []
+    for L in levels or []:
+        lv = L["level"]
+        if not flip and lv > last_close:
+            out.append(Pool(lv, f"{L['tf']} {L['kind']}", 3, L["known_at"]))
+        elif flip and lv < last_close:
+            out.append(Pool(-lv, f"{L['tf']} {L['kind']}", 3, L["known_at"]))
+    return out
+
+
 def find_setups(ltf_df, htf_df, daily_df, ltf_tf: str, htf_tf: str, p: Params, info: Info, levels=None) -> list:
     """Run the model for both directions on CLOSED candles. Returns Setup objects
     in real prices (SELL setups are un-inverted)."""
@@ -623,9 +637,10 @@ def find_setups(ltf_df, htf_df, daily_df, ltf_tf: str, htf_tf: str, p: Params, i
     daily = Frame.from_df(daily_df, "1d", 2, p.atr_n) if daily_df is not None and len(daily_df) >= 2 else None
     last = float(ltf.c[-1])
     out = detect_long(ltf, htf, daily, p, info, (ltf.flip(), htf.flip(), daily.flip() if daily else None),
-                      _level_pools(levels, last, False))
+                      _level_pools(levels, last, False), _level_targets(levels, last, False))
     fl, fh, fd = ltf.flip(), htf.flip(), (daily.flip() if daily else None)
     fi = Info(killzone=info.killzone, eod_flags=info.eod_flags)
-    for s in detect_long(fl, fh, fd, p, fi, (ltf, htf, daily), _level_pools(levels, last, True)):
+    for s in detect_long(fl, fh, fd, p, fi, (ltf, htf, daily), _level_pools(levels, last, True),
+                         _level_targets(levels, last, True)):
         out.append(_unflip(s))
     return out

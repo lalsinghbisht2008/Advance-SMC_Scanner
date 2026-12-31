@@ -217,3 +217,12 @@ def test_choch_needs_the_break_to_hold():
     real = [105, 106, 108, 107, 109, 99, 98, 97, 96, 95, 94, 93]            # stays below
     assert "CHOCH_DOWN" in run(wick, 0) and "CHOCH_DOWN" not in run(wick, 3)
     assert "CHOCH_DOWN" in run(real, 3)
+
+
+def test_level_targets_are_on_the_profit_side():
+    from smc.engine import _level_targets
+    import pandas as pd
+    t = pd.Timestamp("2026-01-01", tz="UTC")
+    lv = [dict(level=110.0, kind="CHoCH", tf="1h", known_at=t), dict(level=90.0, kind="IDM", tf="15m", known_at=t)]
+    assert [p.level for p in _level_targets(lv, 100.0, False)] == [110.0]      # long: levels above
+    assert [p.level for p in _level_targets(lv, 100.0, True)] == [-90.0]       # short (flipped): levels below
