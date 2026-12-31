@@ -86,6 +86,14 @@ class Market:
         end = pd.Timestamp.combine(loc.normalize(), self.close_t).tz_localize(self.zone)
         return start <= loc <= end + pd.Timedelta(minutes=self.grace_min)
 
+    def minutes_since_open(self, now: pd.Timestamp) -> float:
+        """Minutes since today's session start (huge for 24x7 markets)."""
+        if self.kind in ("24x7", "fx"):
+            return 1e9
+        loc = self.local(now)
+        start = pd.Timestamp.combine(loc.normalize(), self.open_t).tz_localize(self.zone)
+        return (loc - start).total_seconds() / 60.0
+
     def in_killzone(self, ts: pd.Timestamp) -> bool:
         t = self.local(ts).time()
         return any(a <= t < b for a, b in self.killzones)

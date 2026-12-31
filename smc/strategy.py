@@ -48,8 +48,10 @@ def analyze(market: Market, profile: Profile, symbol: str, raw: dict, now: pd.Ti
     ltf, htf, daily = prepare(market, profile, raw, now)
     if len(ltf) < 80 or len(htf) < 25:
         return [], ltf, f"not enough candles (ltf={len(ltf)}, htf={len(htf)})"
-    if market.is_open(now) and staleness_minutes(ltf, profile.ltf, now) > \
-            4 * tf_delta(profile.ltf).total_seconds() / 60:
+    limit = 4 * tf_delta(profile.ltf).total_seconds() / 60
+    # right after the open the last CLOSED candle is still yesterday's: that is not stale data
+    if market.is_open(now) and market.minutes_since_open(now) > limit + 5 and \
+            staleness_minutes(ltf, profile.ltf, now) > limit:
         return [], ltf, "stale data"
 
     info = Info(killzone=market.in_killzone, eod_flags=market.eod_flags(ltf.index, tf_delta(profile.ltf)))

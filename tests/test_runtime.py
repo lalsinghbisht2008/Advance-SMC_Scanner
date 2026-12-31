@@ -290,3 +290,12 @@ def test_index_market_is_scanned_first(monkeypatch):
     monkeypatch.setattr(runner, "scan_market", lambda m, *a, **k: seen.append(m.name) or {"market": m.name})
     runner.run_once(["india", "mcx", "index"], dry_run=True, tg=object(), state=object())
     assert seen[0] == "index"
+
+
+def test_no_stale_alarm_right_after_the_open():
+    import pandas as pd
+    from smc import config as C
+    m = C.MARKETS["india"]
+    now = pd.Timestamp("2026-12-31 03:55", tz="UTC")           # 09:25 IST, 10 min after the open
+    assert m.is_open(now) and 9 < m.minutes_since_open(now) < 11
+    assert C.MARKETS["crypto"].minutes_since_open(now) > 1e6
