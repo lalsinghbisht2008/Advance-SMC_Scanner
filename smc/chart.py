@@ -79,7 +79,15 @@ def _zones(ax, f, off: int, nbars: int, right: int, fvg: bool = False):
         ax.add_patch(Rectangle((x0, z["lo"]), max(x1 - x0, 1), z["hi"] - z["lo"], color=col,
                                alpha=0.13 if z["touched"] else 0.22, zorder=1, lw=0))
         ax.text(x0, z["hi"], lab, color=col, fontsize=6.5, va="bottom", zorder=5)
-    for z in visible(order_blocks(f), n, off, keep_recent=0, per_kind=1):
+    last = float(f.c[-1])
+    allz = order_blocks(f)
+    if fvg:                                         # SMC_ZONES=all: every OB / breaker (busy, for debugging)
+        show = visible(allz, n, off, keep_recent=0, per_kind=1)
+    else:                                           # default: ONE unmitigated OB below price (buy) + ONE above (sell)
+        below = [z for z in allz if z["kind"] == "bull" and z["end"] is None and z["hi"] <= last]
+        above = [z for z in allz if z["kind"] == "bear" and z["end"] is None and z["lo"] >= last]
+        show = ([max(below, key=lambda z: z["hi"])] if below else []) + ([min(above, key=lambda z: z["lo"])] if above else [])
+    for z in show:
         col, lab = OBC[z["kind"]]
         x0 = max(z["start"] - off, 0)
         x1 = (z["end"] - off) if z["end"] is not None else nbars + right
@@ -87,7 +95,8 @@ def _zones(ax, f, off: int, nbars: int, right: int, fvg: bool = False):
             continue
         ax.add_patch(Rectangle((x0, z["lo"]), max(x1 - x0, 1), z["hi"] - z["lo"], facecolor=col, edgecolor=col,
                                alpha=0.30, zorder=1, lw=0.8, hatch="//" if lab == "BRK" else None))
-        ax.text(x0 + 0.3, z["lo"], lab, color=col, fontsize=7.5, fontweight="bold", va="top", zorder=5)
+        ax.text(x0 + 0.3, z["hi"], f"{lab} {z['lo']:,.0f}-{z['hi']:,.0f}", color=col, fontsize=7.5, fontweight="bold",
+                va="bottom", zorder=5)
 
 
 def _sweeps(ax, f, off: int):
@@ -258,7 +267,7 @@ def render_tf(symbol: str, df: pd.DataFrame, tf: str, htf_n: int = 3, bars: int 
         cp, _, ctr = m["choch"]
         txt.append(f"CHoCH level: {cp:,.0f} ({'close below' if ctr > 0 else 'close above'})")
     ax.text(0.01, 0.02, "\n".join(txt), transform=ax.transAxes, color="#ff9800", fontsize=9, va="bottom")
-    ax.text(0.99, 0.02, "BOS green · CHoCH red · MSS yellow · IDM dashed · OB = order block (blue buy / orange sell) · BRK = breaker (hatched)",
+    ax.text(0.99, 0.02, "BOS green · CHoCH red · MSS yellow · IDM dashed · OB = nearest unmitigated order block (blue = buy zone below, orange = sell zone above)",
             transform=ax.transAxes, color=FG, fontsize=7, va="bottom", ha="right", alpha=0.8)
     fig.tight_layout()
     buf = io.BytesIO()
