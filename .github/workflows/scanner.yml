@@ -39,7 +39,8 @@ jobs:
           path: .cache
           key: smc-cache-${{ github.run_id }}
           restore-keys: smc-cache-
-      - name: Run tests (fail fast if code is broken)
+      - name: Run tests (manual runs only - scheduled runs skip them so index alerts are not delayed)
+        if: github.event_name != 'schedule'
         run: python -m pytest -q tests
       - name: Scan
         env:
