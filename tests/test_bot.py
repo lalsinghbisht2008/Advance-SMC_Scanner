@@ -3,7 +3,7 @@ from smc.mapper import detect_market, parse_message
 
 
 def test_parse_message():
-    assert parse_message("NIFTY") == ("map", ["NIFTY"], ["4h", "1h", "15m", "1m"])
+    assert parse_message("NIFTY") == ("map", ["NIFTY"], ["1d", "4h", "1h", "15m", "1m"])
     assert parse_message("/map bpcl 4h 1h") == ("map", ["BPCL"], ["4h", "1h"])
     assert parse_message("btcusdt, xauusd 15m")[1] == ["BTCUSDT", "XAUUSD"]
     assert parse_message("/start")[0] == "help" and parse_message("help")[0] == "help"
@@ -51,7 +51,7 @@ def test_only_authorised_chat_is_answered():
     bad = {"update_id": 6, "message": {"chat": {"id": 999}, "text": "BPCL"}}
     tg = FakeTg([[], [bad, ok]])                      # first call = (empty) backlog
     run(tg=tg, chart_fn=fake_charts, max_loops=2)
-    assert len(tg.photos) == 3                         # only the authorised message produced charts
+    assert len(tg.photos) == 4                         # only the authorised message produced charts
 
 
 def test_backlog_recent_answered_old_skipped():
@@ -60,7 +60,7 @@ def test_backlog_recent_answered_old_skipped():
     old = {"update_id": 2, "message": {"chat": {"id": 111}, "text": "TCS", "date": int(time.time()) - 5000}}
     tg = FakeTg([[old, new]])
     run(tg=tg, chart_fn=fake_charts, max_loops=1)
-    assert len(tg.photos) == 3 and any("BPCL" in t for t in tg.texts)
+    assert len(tg.photos) == 4 and any("BPCL" in t for t in tg.texts)
 
 
 def test_time_limit_stops_loop():

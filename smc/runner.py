@@ -177,6 +177,7 @@ def scan_market(market: C.Market, profile_names: list, state: State, tg: Telegra
                     tg.send(msg)
                     if png:
                         tg.send_photo(png, f"{trade['symbol']} · {trade['htf']} structure → {trade['ltf']} entry")
+                    _send_higher_tf_charts(tg, trade, market, provider, now)
 
         # health: most symbols stale while market is open
         if results and stats["stale"] >= max(3, len(results) // 2) and not dry_run:
@@ -192,6 +193,21 @@ def scan_market(market: C.Market, profile_names: list, state: State, tg: Telegra
         if left is not None and left < 14 and not dry_run and state.throttle("token_expiry", 24 * 3600, time.time()):
             tg.send(health_message("Upstox token expiring", f"Sirf {left:.0f} din bache hain - naya Analytics Token banayein."))
     return stats
+
+
+def _send_higher_tf_charts(tg, trade: dict, market, provider, now) -> None:
+    """1d / 4h / 1h structure charts for the same symbol, so the whole 1d->1m picture is in the chat."""
+    import os
+    try:
+        from .mapper import SETUP_TFS, charts_for
+        tfs = [t for t in os.environ.get("SETUP_TFS", ",".join(SETUP_TFS)).replace(" ", "").split(",") if t]
+        if not tfs:
+            return
+        for r in charts_for(trade["symbol"], tfs, now=now, providers={market.name: provider}):
+            if r["png"]:
+                tg.send_photo(r["png"], f"{trade['symbol']} · {r['tf']} structure")
+    except Exception as e:                                   # charts are a bonus; never break the alert
+        log.warning("higher-TF charts failed for %s: %s", trade.get("symbol"), e)
 
 
 def run_once(market_names: list, profile_names: Optional[list] = None, dry_run: bool = False,

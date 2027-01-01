@@ -12,7 +12,8 @@ from . import config as C
 TF_DAYS = {"1d": 400, "4h": 365, "2h": 200, "1h": 150, "30m": 80, "15m": 45, "5m": 15, "1m": 5}
 # bars drawn per chart (structure is always computed on the full history)
 TF_BARS = {"1d": 140, "4h": 130, "2h": 140, "1h": 210, "30m": 180, "15m": 200, "5m": 200, "1m": 220}
-DEFAULT_TFS = ["4h", "1h", "15m", "1m"]
+DEFAULT_TFS = ["1d", "4h", "1h", "15m", "1m"]
+SETUP_TFS = ["1d", "4h", "1h"]        # extra structure charts sent with every setup alert (15m + 1m are in the main image)
 _TF_RE = re.compile(r"^\d+[mhd]$", re.I)
 
 
