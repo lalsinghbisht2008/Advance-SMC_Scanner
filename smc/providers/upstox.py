@@ -177,4 +177,16 @@ class UpstoxProvider(Provider):
         live = self._intraday(key, tf)
         if hist.empty and live.empty:
             raise DataError("no candles returned")
-        return normalize(pd.concat([hist, live]))
+        df = normalize(pd.concat([hist, live]))
+        return _regular_session(df, key)
+
+
+def _regular_session(df: pd.DataFrame, key: str) -> pd.DataFrame:
+    """Drop candles outside the NSE/BSE cash session (09:15-15:30 IST).
+    Closing-session / post-close prints (15:30-15:40) carry stray spikes that were being read as
+    liquidity sweeps and MSS levels."""
+    if df.empty or not str(key).upper().startswith(("NSE", "BSE")):
+        return df
+    loc = df.index.tz_convert("Asia/Kolkata")
+    mins = loc.hour * 60 + loc.minute
+    return df[(mins >= 9 * 60 + 15) & (mins < 15 * 60 + 30)]

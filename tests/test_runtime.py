@@ -299,3 +299,13 @@ def test_no_stale_alarm_right_after_the_open():
     now = pd.Timestamp("2026-12-31 03:55", tz="UTC")           # 09:25 IST, 10 min after the open
     assert m.is_open(now) and 9 < m.minutes_since_open(now) < 11
     assert C.MARKETS["crypto"].minutes_since_open(now) > 1e6
+
+
+def test_post_close_candles_dropped():
+    import pandas as pd
+    from smc.providers.upstox import _regular_session
+    idx = pd.to_datetime(["2026-12-31 09:59", "2026-12-31 10:00", "2026-12-31 15:29",
+                          "2026-12-31 15:30", "2026-12-31 15:39"]).tz_localize("Asia/Kolkata").tz_convert("UTC")
+    df = pd.DataFrame({"open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0}, index=idx)
+    out = _regular_session(df, "BSE_INDEX|SENSEX")
+    assert len(out) == 3 and out.index.max().tz_convert("Asia/Kolkata").strftime("%H:%M") == "15:29"

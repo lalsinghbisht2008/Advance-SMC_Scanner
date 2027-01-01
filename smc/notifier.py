@@ -155,6 +155,8 @@ def setup_message(t: dict) -> str:
     if t.get("htf_idm_level") is not None:
         htf_line = (f"🧭 {_e(t['htf'])} IDM swept @ {fmt_price(t['htf_idm_level'])} "
                     f"(validated {fmt_price(t.get('htf_high_level'))}) → {_e(t['ltf'])} model active")
+    internal = str(t["pool_kind"]).startswith("Internal")
+    pool_name = f"{t['ltf']} {t['pool_kind']}" if internal else t["pool_kind"]
     ob = f"OB {fmt_price(t['ob'][0])} – {fmt_price(t['ob'][1])}" if t.get("ob") else "OB –"
     fvg = f"FVG {fmt_price(t['fvg'][0])} – {fmt_price(t['fvg'][1])}" if t.get("fvg") else "FVG –"
     risk = abs(t["entry"] - t["sl"])
@@ -162,7 +164,8 @@ def setup_message(t: dict) -> str:
         f"{icon} <b>{t['side']} SETUP · {_e(t['symbol'])}</b>  <i>({_e(t['market_label'])} · {_e(t['htf'])}→{_e(t['ltf'])})</i>",
         f"Score <b>{t['score']}/11</b> · bias {_e(t['bias'])} · {_e(t['zone_pd'])}",
         "",
-        f"🧲 {_e(t['pool_kind'])} swept @ {fmt_price(t['pool_level'])} (wick {fmt_price(t['sweep_extreme'])}, reclaimed)",
+        f"🧲 {_e(pool_name)} swept @ {fmt_price(t['pool_level'])} (wick {fmt_price(t['sweep_extreme'])}, reclaimed)",
+        f"⏱ Sweep candle: {_ist(t['sweep_time'])}" + (f"  ·  {_e(t['ltf'])} internal level – {_e(t['htf'])}/1h level sweep nahi hua" if internal else ""),
         f"🏗 MSS: close beyond {fmt_price(t['mss_level'])} + displacement",
         f"📦 {ob} · {fvg}",
     ] + ([htf_line] if htf_line else []) + ([idm_line] if idm_line else []) + [
